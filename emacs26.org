@@ -1017,8 +1017,9 @@ See [[https://github.com/purcell/diredfl/][diredfl]] (from Steve Purcell) to ext
 
 
    #+begin_src emacs-lisp
-   (use-package ace-jump-mode
-     :bind ("C-." . ace-jump-mode))
+   ;; avy replaces ace-jump-mode (unmaintained since 2014) on the same key.
+   (use-package avy
+     :bind ("C-." . avy-goto-char-timer))
    #+end_src
 
 
@@ -1905,16 +1906,6 @@ function of notmuch.
   : ivy-avy
 
   #+begin_src emacs-lisp
-    (use-package smex
-      :defer t
-      :disabled t
-      )
-
-  #+end_src
-
-  #+RESULTS:
-
-  #+begin_src emacs-lisp
     (use-package ivy-hydra
       :defer t
       :disabled t
@@ -2064,8 +2055,9 @@ Project-scoped =vterm= and =eat=, mirroring =projectile-run-vterm= /
 reuses the project's terminal buffer (named =*vterm PROJECT*= / =*eat
 PROJECT*=), or starts a fresh one with a prefix argument.  Bound under the
 =project-prefix-map= (=C-x p t= / =C-x p T=) and added to the project switch
-menu.  =C-x p C= starts (or reuses) a Claude Code instance for the project,
-named =*claude:PROJECT*= so each project keeps its own context.
+menu.  =C-x p C= starts (or reuses) a Claude Code instance for the project
+(upstream's =*claude:ROOT:INSTANCE*= buffers), so each project keeps its own
+context.
 
 #+begin_src emacs-lisp
   (defun rb--project-root-and-name ()
@@ -2102,19 +2094,27 @@ named =*claude:PROJECT*= so each project keeps its own context.
     (rb--project-run-terminal "eat" #'eat arg))
 
   (declare-function claude-code-multi-new "claude-code-multi")
+  (declare-function claude-code--find-claude-buffers-for-directory "claude-code")
+  (declare-function claude-code--select-buffer-from-choices "claude-code")
 
   (defun rb/project-claude (&optional arg)
     "Open (or switch to) a Claude Code instance rooted at the current project.
-  The instance buffer is named after the project (*claude:NAME*), so each
-  project keeps its own context.  With prefix ARG, always start a new one."
+  Instances are upstream's, named *claude:ROOT:INSTANCE*, so each project
+  keeps its own context.  With several running, pick one.  With prefix ARG,
+  always start a new one (prompting for its name)."
     (interactive "P")
-    (pcase-let ((`(,root . ,name) (rb--project-root-and-name)))
-      (let* ((bufname (format "*claude:%s*" name))
-             (buf (and (not arg) (get-buffer bufname))))
-        (if (and buf (get-buffer-process buf))
-            (pop-to-buffer buf)
-          (let ((default-directory root))
-            (claude-code-multi-new name))))))
+    (let* ((root (car (rb--project-root-and-name)))
+           (live (seq-filter #'get-buffer-process
+                             (claude-code--find-claude-buffers-for-directory root))))
+      (cond
+       ((or arg (null live))
+        (claude-code-multi-new (if (and arg live)
+                                   (read-string "Claude instance name (empty = auto): ")
+                                 "default")
+                               root))
+       ((null (cdr live)) (pop-to-buffer (car live)))
+       (t (pop-to-buffer
+           (claude-code--select-buffer-from-choices "Claude instance: " live))))))
 
   (with-eval-after-load 'project
     (define-key project-prefix-map "t" #'rb/project-vterm)
@@ -2190,6 +2190,20 @@ named =*claude:PROJECT*= so each project keeps its own context.
        (newline 2)
        (beginning-of-buffer)
        )
+   #+end_src
+
+** difftastic
+
+   Structural diffs from difftastic (=difft=, installed by home-manager)
+   inside Magit. =difftastic-bindings-mode= adds =M-d= / =M-c= to the
+   =magit-diff= transient, =M-RET= to =magit-blame= and =M-== in dired.
+   The package itself comes from ~/nix-config/home/modules/emacs.nix.
+
+   #+begin_src emacs-lisp
+     (use-package difftastic-bindings
+       :ensure difftastic
+       :after magit
+       :config (difftastic-bindings-mode))
    #+end_src
 
    #+RESULTS:
@@ -2377,22 +2391,18 @@ Autoformatter for elisp code
 
 ** Formatting
 
+nixfmt on save, the formatter ~/nix-config uses (=nix fmt=). reformatter
+leaves the buffer untouched and shows the error when nixfmt fails, where
+the old =call-process-region= replaced the buffer with stderr. (The old
+hook was also on a misspelt =nix-ts-qmode-hook= and never ran.)
+
 #+begin_src emacs-lisp
-    (defun nix-format-buffer ()
-      (interactive)
-      (call-process-region
-       (point-min) (point-max)
-       "alejandra" t t nil "-q"))
-
-  (add-hook
-   'nix-ts-qmode-hook
-   (lambda ()
-     (add-hook
-      'before-save-hook
-      #'nix-format-buffer
-      nil
-      t)))
-
+  (use-package reformatter
+    :config
+    (reformatter-define nix-format
+      :program "nixfmt"
+      :lighter " NixFmt")
+    :hook ((nix-mode nix-ts-mode) . nix-format-on-save-mode))
 #+end_src
 
 * Python
@@ -3485,25 +3495,50 @@ See https://github.com/xenodium/chatgpt-shell
 * Claude-mode
 
 #+begin_src emacs-lisp
-  ;;  (package-vc-install '(claude-code :url "https://github.com/stevemolitor/claude-code.el"))
-  (defun ensure-package-installed (package url)
-    "Ensure PACKAGE is installed via package-vc-install from URL if missing."
-    (unless (package-installed-p package)
-      (package-vc-install `(,package :url ,url))))
+  ;; claude-code.el (stevemolitor) comes from Nix: tracked by nvfetcher in
+  ;; ~/nix-config (nvfetcher.toml), built in home/modules/emacs.nix. Update
+  ;; with `just bump-src claude-code-el' there. :ensure nil because MELPA's
+  ;; `claude-code' is a different project.
+  (use-package claude-code
+    :ensure nil
+    :demand t
+    :config
+    (setq claude-code-prefix-key "C-c c")
+    (define-key global-map (kbd "C-c c") claude-code-command-map)
+    (claude-code-mode))
 
-  ;; Example usage: Ensure `some-package` is installed from a given Git repository
-  (ensure-package-installed 'claude-code "https://github.com/stevemolitor/claude-code.el")
-
-  (require 'claude-code)
-  (setq claude-code-prefix-key "C-c c")
-  (define-key global-map (kbd "C-c c") claude-code-command-map)
-  (claude-code-mode)
-
-  ;; C-u M-x claude-code launches a new independent instance (vterm-style);
-  ;; C-c c l lists running instances (switch / rename / kill).
+  ;; Named instances on top of upstream's (C-c c i is upstream's own
+  ;; new-instance); C-c c l lists running instances (switch / rename / kill).
   (use-package claude-code-multi
     :load-path "~/.emacs.d/mylibs/"
     :after claude-code)
+#+end_src
+
+* Pi (pi.dev)
+
+Pi is Earendil's minimal, extensible coding agent; =pilish= is its Emacs
+frontend (conversation on top, prompt buffer below). Both come from
+~/nix-config: =pi= from llm-agents.nix (=programs.llm-agents.pi=), =pilish=
+tracked by nvfetcher (=just bump-src pilish-el=), built in
+home/modules/emacs.nix with the
+markdown tree-sitter grammars, so no grammar download is needed. Log in once
+with =pi= then =/login= in a terminal (or export a provider key).
+
+In a session: =C-c C-c= send, =C-c C-s= steer, =C-c C-k= abort, =C-c C-p=
+menu, =C-c C-r= session browser.
+
+#+begin_src emacs-lisp
+  ;; :ensure nil: packaged by Nix, not on the archives under this version.
+  (use-package pilish
+    :ensure nil
+    :commands (pilish)
+    ;; C-c p is projectile's.
+    :bind ("C-c P" . pilish)
+    :custom
+    ;; Grammars come from Nix (treesit-grammars.with-all-grammars): never
+    ;; offer to compile them, only warn if they go missing.
+    (pilish-essential-grammar-action 'warn)
+    (pilish-evil-integration nil))
 #+end_src
 
 * Consult-omni

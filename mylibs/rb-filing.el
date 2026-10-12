@@ -17,7 +17,8 @@
 ;;                or a function of one argument (the absolute file name)
 ;;                returning a directory -- keep it pure, Dired calls it
 ;;                several times while building a single prompt
-;;   :rename      optional new base name, same template syntax
+;;   :rename      optional new base name, same template syntax, or a
+;;                function of the file name returning one
 ;;
 ;; The engine is plain Elisp, so the same recipes drive both an interactive
 ;; and an unattended path:
@@ -52,10 +53,18 @@
   :group 'files
   :prefix "rb-filing-")
 
+(defcustom rb-filing-books-directory "~/books"
+  "Where books are filed."
+  :type 'directory)
+
 (defcustom rb-filing-rules
   '((:name "TVA (loopless)"
      :regexp "\\`TVA_\\([0-9]\\{2\\}\\)-\\([0-9]\\{4\\}\\)_loopless\\.pdf\\'"
-     :destination "~/loopless/accounting/\\2/tva"))
+     :destination "~/loopless/accounting/\\2/tva")
+    (:name "Books"
+     :regexp "\\.epub\\'"
+     :destination rb-filing-book-directory
+     :rename rb-filing-book-name))
   "Filing recipes, tried in order; the first match wins.
 See the commentary at the top of rb-filing.el for the plist keys."
   :type '(repeat plist))
@@ -147,9 +156,9 @@ The plan is a plist with :file, :rule, :directory and :target."
                   :rule rule
                   :directory directory
                   :target (expand-file-name
-                           (if rename
-                               (rb-filing--expand rename groups)
-                             (file-name-nondirectory file))
+                           (cond ((functionp rename) (funcall rename file))
+                                 (rename (rb-filing--expand rename groups))
+                                 (t (file-name-nondirectory file)))
                            directory)))))
 
 (defun rb-filing-destination (file)
@@ -344,7 +353,46 @@ again after changing `rb-filing-watch-directories'."
                                        #'rb-filing--watch-callback)
                 rb-filing--watches))))))
 
+;;; Books
+
+(defun rb-filing-book-directory (_file)
+  "Return `rb-filing-books-directory', whatever _FILE is.
+A `:destination' that follows the option when it is customized."
+  rb-filing-books-directory)
+
+(defun rb-filing-book-name (file)
+  "Return the name FILE should have as a book.
+Everything from the first \" --\" to the extension goes -- that is where
+download sites put the author, the publisher and their hashes -- and so
+does anything in parentheses.  Commas, semicolons and colons are
+dropped, runs of whitespace and underscores become a single underscore,
+and the whole name is downcased."
+  (let* ((stem (file-name-base file))
+         (cut (string-search " --" stem))
+         (stem (replace-regexp-in-string
+                "[,;:]" ""
+                (replace-regexp-in-string
+                 "([^)]*)" "" (if cut (substring stem 0 cut) stem)))))
+    (downcase (concat (replace-regexp-in-string
+                       "[_[:space:]]+" "_"
+                       (string-trim stem "[_[:space:]]+" "[_[:space:]]+"))
+                      (file-name-extension file t)))))
+
 ;;; Dired
+
+;;;###autoload
+(defun rb-filing-dired-do-book (&optional dry-run)
+  "File the marked files as books, whatever they are called.
+The destination and the renaming of the Books recipe, minus its
+`:regexp': in a Dired listing you can see that a file is a book.  With
+DRY-RUN, or interactively with a prefix argument, only report what would
+be done."
+  (interactive "P" dired-mode)
+  (let ((rb-filing-rules '((:name "Books (by hand)"
+                            :regexp ""
+                            :destination rb-filing-book-directory
+                            :rename rb-filing-book-name))))
+    (rb-filing-dired-do-file dry-run)))
 
 ;;;###autoload
 (defun rb-filing-dired-do-file (&optional dry-run)

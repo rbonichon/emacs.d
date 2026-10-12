@@ -538,6 +538,28 @@ for myself.
      :bind ("<f5>" . modus-themes-toggle))
  #+end_src
 
+** Desktop theme
+
+   The desktop theme sets (=home/modules/desktop-theme= in the nix config)
+   repaint Emacs through modus, by overriding only the structural colours of
+   the palette — grounds, mode line, cursor, region — and leaving Prot's
+   syntax colours alone.
+
+   =theme-switch= applies a set live through emacsclient, so a running Emacs
+   follows the rest of the desktop without restarting. This line is what makes
+   the choice survive a restart: it loads whatever set is currently active.
+
+   It must come *after* the =load-theme= above, which it supersedes. The guard
+   matters — the file only exists once =theme-switch= has run at least once,
+   and Emacs has to start fine on a machine where it never has.
+
+ #+begin_src emacs-lisp
+   (let ((f (expand-file-name "~/.config/emacs-theme.el")))
+     (when (file-exists-p f)
+       (load-file f)))
+ #+end_src
+
+
 
 
 
@@ -693,7 +715,8 @@ for myself.
    to =~/loopless/accounting/2026/tva=, creating the directory on the way.  The
    same recipes serve three entry points: =!= offers the move as its first guess
    (the usual guesses stay one =M-n= away), =R= defaults to the recipe directory,
-   and =C-c f= does it in Lisp without a shell.  ~rb-filing-auto-mode~ applies them
+   and =C-c f= does it in Lisp without a shell.  =C-c b= files what is under
+   point as a book whatever it is called, renaming it on the way.  ~rb-filing-auto-mode~ applies them
    on a timer to ~rb-filing-watch-directories~; ~rb-filing-watch-mode~ is the file
    notification alternative.
 
@@ -709,7 +732,8 @@ for myself.
        (rb-filing-setup)
        (rb-filing-auto-mode 1)
        (with-eval-after-load 'dired
-         (keymap-set dired-mode-map "C-c f" #'rb-filing-dired-do-file)))
+         (keymap-set dired-mode-map "C-c f" #'rb-filing-dired-do-file)
+         (keymap-set dired-mode-map "C-c b" #'rb-filing-dired-do-book)))
    #+end_src
 
 ** Dired-quick-sort
@@ -1702,13 +1726,13 @@ function of notmuch.
   ;;         (:name "students"  :query "tag:student"  :sort-order newest-first :key "s")
   ;;         (:name "all mail"  :query "*" :key "a")))
 
-  ;; --- OVH (apepeyronnette) profile — synced by `mbsync ape' into ~/.mail/ape ---
+  ;; --- OVH (apepeyronnette) profile — synced by `mbsync pardel' into ~/.mail/pardel ---
   ;; (global-set-key (kbd "C-c m n") #'notmuch)
 
   ;; `:search-type tree' opens each saved search in the threaded tree view.
   (setq notmuch-saved-searches
-        '((:name "ape inbox" :query "folder:ape/Inbox" :sort-order newest-first :search-type tree :key "o")
-          (:name "ape all"   :query "path:ape/**"      :sort-order newest-first :search-type tree :key "O")
+        '((:name "pardel inbox" :query "folder:pardel/Inbox" :sort-order newest-first :search-type tree :key "o")
+          (:name "pardel all"   :query "path:pardel/**"      :sort-order newest-first :search-type tree :key "O")
           (:name "unread"    :query "tag:unread"       :sort-order oldest-first :search-type tree :key "u")
           (:name "inbox"     :query "tag:inbox"        :sort-order newest-first :search-type tree :key "i")
           (:name "flagged"   :query "tag:flagged"      :sort-order newest-first :search-type tree :key "f")
@@ -1716,7 +1740,7 @@ function of notmuch.
 
   ;; File carbon-copies of sent OVH mail into the OVH "Sent Messages" maildir
   (setq notmuch-fcc-dirs
-        '(("parents.delegues@apepeyronnette.com" . "ape/Sent Messages -unread -inbox +sent")
+        '(("parents.delegues@apepeyronnette.com" . "pardel/Sent Messages -unread -inbox +sent")
           (".*" . "sent -unread -inbox +sent")))
 
   ;; --- Reply From is driven by the matching mu4e context (profile) ---
@@ -1726,7 +1750,7 @@ function of notmuch.
   ;; its `user-mail-address'/`user-full-name' as the From.  Maildirs with no
   ;; matching context fall back to notmuch's default (primary/other_email).
   (defun rb/mu4e-maildir-of-file (file)
-    "Return the mu4e maildir (e.g. \"/ape/Inbox\") for absolute FILE, or nil."
+    "Return the mu4e maildir (e.g. \"/pardel/Inbox\") for absolute FILE, or nil."
     (let ((root (directory-file-name (expand-file-name mu4e-maildir)))
           (f (expand-file-name file)))
       (when (string-prefix-p root f)
@@ -1760,6 +1784,102 @@ function of notmuch.
   (when (fboundp 'rb/notmuch-mua-new-reply-ape)
     (advice-remove 'notmuch-mua-new-reply #'rb/notmuch-mua-new-reply-ape))
   (advice-add 'notmuch-mua-new-reply :around #'rb/notmuch-mua-new-reply-context)
+
+  ;; --- Outgoing SMTP is driven by the matching mu4e context too ---
+  ;; `rb/notmuch-context-from' only picks the From; the account's SMTP settings
+  ;; live in the same context `:vars' and are applied by mu4e only when the
+  ;; context is *switched*.  Composing from notmuch never switches context, so
+  ;; the globals (smtp.gmail.com) would be used with a non-Gmail From.
+  ;;
+  ;; Setting those settings buffer-locally in the compose buffer is NOT
+  ;; enough: `message-send-mail' does clone the "^smtp" locals into its
+  ;; " message temp" buffer, but `smtpmail-send-it' then copies the mail into
+  ;; yet another fresh buffer (" smtpmail temp") and calls `smtpmail-via-smtp'
+  ;; from *there*, where the locals no longer exist -- so the global
+  ;; smtp.gmail.com wins and Gmail rejects the OVH credentials with
+  ;; "535-5.7.8 Username and Password not accepted".
+  ;;
+  ;; Bind them dynamically around `smtpmail-send-it' instead: a `let' of a
+  ;; variable that has no buffer-local binding is visible in every buffer the
+  ;; send passes through, temp buffers included.
+  (require 'cl-lib)
+
+  (defvar rb/message-context-smtp-vars
+    '(smtpmail-smtp-user
+      smtpmail-smtp-server
+      smtpmail-smtp-service
+      smtpmail-stream-type
+      smtpmail-local-domain)
+    "mu4e context `:vars' applied to an outgoing message.")
+
+  (defun rb/mu4e-context-of-address (address)
+    "Return the mu4e context whose `user-mail-address' var is ADDRESS."
+    (when (and address (require 'mu4e nil t))
+      (seq-find (lambda (ctx)
+                  (equal address
+                         (cdr (assq 'user-mail-address (mu4e-context-vars ctx)))))
+                mu4e-contexts)))
+
+  (defun rb/message-from-address ()
+    "Address of the From header of the message in the current buffer."
+    (let ((from (or (save-restriction
+                      (message-narrow-to-headers-or-head)
+                      (message-fetch-field "From" t))
+                    user-mail-address)))
+      (nth 1 (mail-extract-address-components from))))
+
+  (defun rb/message-context-smtp-bindings ()
+    "Alist of smtpmail-* settings for the From of the current message buffer.
+Nil when no mu4e context claims the From address, so the global settings
+\(see above) keep applying to everything else."
+    (let* ((ctx (rb/mu4e-context-of-address (rb/message-from-address)))
+           (vars (and ctx (mu4e-context-vars ctx))))
+      (delq nil (mapcar (lambda (var) (assq var vars))
+                        rb/message-context-smtp-vars))))
+
+  (defun rb/smtpmail-send-it-with-context (orig &rest args)
+    "Send through the SMTP server of the mu4e context matching the From."
+    (let ((bindings (rb/message-context-smtp-bindings)))
+      ;; A leftover buffer-local value -- from the previous, buffer-local
+      ;; scheme, or cloned from a compose buffer that still has one -- would
+      ;; make the binding below buffer-local as well, i.e. invisible to
+      ;; smtpmail's own temp buffer.  Drop them first.
+      (dolist (var rb/message-context-smtp-vars)
+        (kill-local-variable var))
+      (cl-progv (mapcar #'car bindings) (mapcar #'cdr bindings)
+        (apply orig args))))
+
+  (advice-add 'smtpmail-send-it :around #'rb/smtpmail-send-it-with-context)
+
+  (defun rb/message-apply-context-from ()
+    "Keep `user-mail-address' (envelope, Message-ID domain) in step with From."
+    (let ((address (rb/message-from-address)))
+      (when (rb/mu4e-context-of-address address)
+        (setq-local user-mail-address address))))
+
+  ;; Supersedes the buffer-local scheme; drop it from a running session too.
+  (remove-hook 'message-send-hook #'rb/message-apply-context-smtp)
+  (add-hook 'message-send-hook #'rb/message-apply-context-from)
+
+  ;; --- Per-identity signature, through the same context lookup ---
+  ;; `message-signature' may hold a function; `message-insert-signature' calls
+  ;; it from `message-setup-1', which notmuch's compose path goes through too
+  ;; (notmuch-mua.el), so one function covers notmuch, mu4e and `C-c C-w'.
+  ;; mu4e 1.12 turned `mu4e-compose-signature' into an obsolete alias of
+  ;; `message-signature', so this is the only lever left on that side.
+  (defvar rb/signature nil
+    "Signature text for an identity, read from the mu4e context `:vars'.")
+
+  (defun rb/message-context-signature ()
+    "Signature of the mu4e context matching this message's From.
+Returns t -- fall back to `message-signature-file' -- for any identity no
+context claims.  `message-insert-signature' writes the \"-- \" separator
+itself, so the context only carries the text."
+    (let* ((ctx (rb/mu4e-context-of-address (rb/message-from-address)))
+           (cell (and ctx (assq 'rb/signature (mu4e-context-vars ctx)))))
+      (if cell (cdr cell) t)))
+
+  (setq message-signature #'rb/message-context-signature)
 #+end_src
 
 
@@ -1822,41 +1942,67 @@ function of notmuch.
             (setq mu4e-maildir "~/.maildir")))
 
         ;; --- OVH (apepeyronnette) profile — active on this machine ---
-        ;; Mailbox is synced by `mbsync ape' into ~/.mail/ape.
+        ;; Mailbox is synced by `mbsync pardel' into ~/.mail/pardel.
         (when (executable-find "mu")
           (with-eval-after-load 'mu4e
             (setq mu4e-mu-binary (executable-find "mu")
                   mu4e-maildir "~/.mail"
-                  mu4e-get-mail-command "mbsync ape"
+                  mu4e-get-mail-command "mbsync pardel"
                   mu4e-change-filenames-when-moving t ; needed for mbsync
                   mu4e-update-interval (* 5 60)
-                  mu4e-attachment-dir "~/downloads/attachments"
+                  mu4e-attachment-dir (expand-file-name "~/Downloads/attachments")
                   mu4e-compose-format-flowed t)
+
+            ;; mu4e sets `default-directory' to `mu4e-attachment-dir' in view and
+            ;; compose buffers; if it does not exist, every `call-process' from
+            ;; there fails ("Setting current directory"), including the gpg2 call
+            ;; that decrypts ~/.authinfo.gpg when sending mail.
+            (make-directory mu4e-attachment-dir t)
 
             (setq mu4e-contexts
                   (list
                    (make-mu4e-context
-                    :name "ape"
-                    :enter-func (lambda () (mu4e-message "mu4e OVH (ape) context"))
+                    :name "pardel"
+                    :enter-func (lambda () (mu4e-message "mu4e OVH (pardel) context"))
                     :match-func
                     (lambda (msg)
                       (when msg
-                        (string-prefix-p "/ape" (mu4e-message-field msg :maildir))))
+                        (string-prefix-p "/pardel" (mu4e-message-field msg :maildir))))
                     :vars '((user-mail-address . "parents.delegues@apepeyronnette.com")
                             (user-full-name    . "Parents délégués Peyronnette")
-                            (mu4e-drafts-folder . "/ape/Drafts")
-                            (mu4e-sent-folder   . "/ape/Sent Messages")
-                            (mu4e-trash-folder  . "/ape/Trash")
-                            (mu4e-refile-folder . "/ape/Inbox")
+                            (mu4e-drafts-folder . "/pardel/Drafts")
+                            (mu4e-sent-folder   . "/pardel/Sent Messages")
+                            (mu4e-trash-folder  . "/pardel/Trash")
+                            (mu4e-refile-folder . "/pardel/Inbox")
                             (smtpmail-smtp-user    . "parents.delegues@apepeyronnette.com")
                             (smtpmail-smtp-server  . "ssl0.ovh.net")
                             (smtpmail-smtp-service . 587)
-                            (smtpmail-stream-type  . starttls)))))
+                            (smtpmail-stream-type  . starttls)
+                            ;; Read by `rb/message-context-signature'.  Not a
+                            ;; mu4e variable: switching context just sets it.
+                            (rb/signature . "Richard Bonichon, pour les parents délégués")))))
 
             (setq mu4e-maildir-shortcuts
-                  '(("/ape/Inbox"         . ?i)
-                    ("/ape/Sent Messages" . ?s)
-                    ("/ape/Trash"         . ?t)))))
+                  '(("/pardel/Inbox"         . ?i)
+                    ("/pardel/Sent Messages" . ?s)
+                    ("/pardel/Trash"         . ?t)))
+
+            ;; --- Thread folding: collapsed unless the thread has new mail ---
+            ;; `mu4e-thread-fold' walks a thread from its root down and, while
+            ;; `mu4e-thread-fold-unread' is nil, *stops* at the first unread
+            ;; message instead of hiding it.  So "fold everything" already
+            ;; means "fold down to the new mail": a thread with nothing unread
+            ;; collapses to its root line, a thread carrying unread mail keeps
+            ;; that message and everything below it on screen.
+            ;;
+            ;; All that is missing is doing it on every search.  mu4e turns on
+            ;; `mu4e-thread-mode' at the very end of its headers handler, once
+            ;; the buffer is filled and only when `mu4e-search-threads' is on,
+            ;; and the minor-mode body re-runs on each search — so its hook is
+            ;; the one place where the headers exist and can be folded.
+            (setq mu4e-thread-fold-unread nil           ; unread resists folding
+                  mu4e-thread-fold-single-children nil) ; hiding one child is pointless
+            (add-hook 'mu4e-thread-mode-hook #'mu4e-thread-fold-all)))
     ;;     (use-package mu4e
         ;;       :ensure mu4e
         ;;       :config
@@ -2067,8 +2213,11 @@ function of notmuch.
   (use-package dockerfile-mode :defer t)
 
 
-  (use-package docker-tramp
-    :after docker
+  ;; docker:/podman: methods come from the built-in tramp-container
+  ;; (docker-tramp is obsolete since Emacs 29).
+  (use-package tramp
+    :ensure nil
+    :defer t
     :config (add-to-list 'tramp-remote-path 'tramp-own-remote-path))
 #+end_src
 
@@ -2101,6 +2250,9 @@ PROJECT*=), or starts a fresh one with a prefix argument.  Bound under the
 menu.  =C-x p C= starts (or reuses) a Claude Code instance for the project
 (upstream's =*claude:ROOT:INSTANCE*= buffers), so each project keeps its own
 context.
+
+The switch menu also gets a =Magit= entry, and =magit-project-status= replaces
+=project-vc-dir= on =C-x p v= (plain =vc-dir= moves to =C-x p V=).
 
 #+begin_src emacs-lisp
   (defun rb--project-root-and-name ()
@@ -2159,11 +2311,21 @@ context.
        (t (pop-to-buffer
            (claude-code--select-buffer-from-choices "Claude instance: " live))))))
 
+  (declare-function magit-project-status "magit-extras")
+
   (with-eval-after-load 'project
     (define-key project-prefix-map "t" #'rb/project-vterm)
     (define-key project-prefix-map "T" #'rb/project-eat)
     (define-key project-prefix-map "C" #'rb/project-claude)
+    ;; Magit takes over the `vc-dir' slot (`C-x p v' and "v" in the switch
+    ;; menu); plain `vc-dir' stays available on `C-x p V'.  Magit only adds
+    ;; itself to `project-switch-commands' while that variable still holds its
+    ;; standard value, so do it explicitly here.
+    (define-key project-prefix-map "v" #'magit-project-status)
+    (define-key project-prefix-map "V" #'project-vc-dir)
     (when (listp project-switch-commands)
+      (setf (alist-get 'project-vc-dir project-switch-commands nil t) nil)
+      (add-to-list 'project-switch-commands '(magit-project-status "Magit") t)
       (add-to-list 'project-switch-commands '(rb/project-vterm "Vterm") t)
       (add-to-list 'project-switch-commands '(rb/project-eat "Eat") t)
       (add-to-list 'project-switch-commands '(rb/project-claude "Claude") t)))
@@ -2212,11 +2374,10 @@ context.
        ;; ("s-m m" . magit-status)
        ;; ("s-m k" . magit-file-dispatch)
        ;; ("s-m l" . magit-log-buffer-file))
-       :config (setq magit-push-always-verify
-                     nil
-                     ;; Now that we have magit, disable Emacs vc for git repositories
-                     vc-handled-backends
-                     (delq 'Git vc-handled-backends))
+       ;; NOTE: do not remove Git from `vc-handled-backends' here: package-vc
+       ;; (use-package :vc) clones through `vc-clone', which then fails with
+       ;; "Unknown VC backend Git".
+       :config (setq magit-push-always-verify nil)
        (transient-append-suffix
          'magit-merge
          "-s"
@@ -3166,8 +3327,8 @@ Retrieve data trough ~curl~
      :preview-key '(:debounce 0.2 any)
      consult-ripgrep consult-git-grep consult-grep
      consult-bookmark consult-recent-file consult-xref
-     consult--source-bookmark consult--source-recent-file
-     consult--source-project-recent-file
+     consult-source-bookmark consult-source-recent-file
+     consult-source-project-recent-file
      :preview-key "M-.")
 
 
@@ -3328,12 +3489,10 @@ Retrieve data trough ~curl~
     (add-to-list 'completion-at-point-functions 'dabbrev-after-2 t)
     (cl-pushnew #'cape-file completion-at-point-functions)
     :config
-    ;; Silence then pcomplete capf, no errors or messages!
-    (advice-add 'pcomplete-completions-at-point :around #'cape-wrap-silent)
-
-    ;; Ensure that pcomplete does not write to the buffer
-    ;; and behaves as a pure `completion-at-point-function'.
-    (advice-add 'pcomplete-completions-at-point :around #'cape-wrap-purify))
+    ;; Silence the pcomplete capf, no errors or messages!
+    ;; NOTE: `cape-wrap-purify' was removed in cape 2.2+ (Emacs 29 fixed the
+    ;; pcomplete purity bug it worked around), so no purify advice here.
+    (advice-add 'pcomplete-completions-at-point :around #'cape-wrap-silent))
 #+end_src
 
 * Rust
@@ -3557,6 +3716,7 @@ See https://github.com/xenodium/chatgpt-shell
     :after claude-code)
 #+end_src
 
+
 * Pi (pi.dev)
 
 Pi is Earendil's minimal, extensible coding agent; =pilish= is its Emacs
@@ -3582,6 +3742,29 @@ menu, =C-c C-r= session browser.
     ;; offer to compile them, only warn if they go missing.
     (pilish-essential-grammar-action 'warn)
     (pilish-evil-integration nil))
+#+end_src
+
+* Beads 
+
+Beads is a git-backed issue tracker for AI based workflow. It allows to share
+context between AIs.
+
+#+begin_src emacs-lisp 
+(use-package beads
+  :vc (:url "https://codeberg.org/ctietze/beads.el" :lisp-dir "lisp" :rev :newest)
+  ;; bd 1.2.2 keeps issues in Dolt under .beads/embeddeddolt/ and has no daemon,
+  ;; while beads.el discovers a workspace by looking for .beads/*.db. CLI-only
+  ;; skips that lookup and lets bd resolve the workspace itself.
+  :custom (beads-client-connection-strategy 'cli)
+  :config
+  ;; `bd show --json' returns a one-element array, but beads.el expects a single
+  ;; issue object, so every field reads as nil and the detail view errors out.
+  (defun rb/beads-client-show-unwrap (result)
+    "Unwrap a one-element list of alists into the issue alist itself."
+    (if (and (consp result) (consp (car result)) (consp (caar result)))
+        (car result)
+      result))
+  (advice-add 'beads-client-show :filter-return #'rb/beads-client-show-unwrap))
 #+end_src
 
 * Consult-omni

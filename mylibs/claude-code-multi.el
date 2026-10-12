@@ -1,96 +1,80 @@
-;;; claude-code-multi.el --- Multiple claude-code instances (vterm-style C-u) -*- lexical-binding: t; -*-
+;;; claude-code-multi.el --- Named Claude instances and an instance list -*- lexical-binding: t; -*-
 
-;; Extends `claude-code' (stevemolitor/claude-code.el v0.1.0), which hardcodes a
-;; single `*claude*' buffer, so that a universal argument launches a NEW,
-;; independent instance in its own buffer — mirroring `C-u M-x vterm'.
+;; A thin layer over the native multi-instance support of
+;; `claude-code' (stevemolitor/claude-code.el, 0.4+).  Upstream names each
+;; instance's buffer `*claude:DIR:INSTANCE*' and derives the directory and
+;; instance from that name, so everything here goes through its helpers
+;; rather than creating buffers of its own.
 ;;
-;;   M-x claude-code            → the default single `*claude*' (unchanged)
-;;   C-u M-x claude-code        → a new instance, prompts for a name
-;;   M-x claude-code-multi-new  → same, directly  (also `<prefix> n')
-;;   M-x claude-code-multi-list → tabulated list: switch / rename / kill
-;;                                instances  (also `<prefix> l')
+;;   M-x claude-code              → upstream; offers a new instance when one
+;;                                  already runs for the directory
+;;   <prefix> i                   → upstream `claude-code-new-instance'
+;;   M-x claude-code-multi-new    → new instance with a given name, empty =
+;;                                  auto-numbered (used by `rb/project-claude')
+;;   M-x claude-code-multi-list   → tabulated list: switch / rename / kill
+;;                                  (also `<prefix> l')
 ;;
-;; Each instance is its own eat terminal / Claude process → its own context.
-;; Note: the upstream helpers (toggle/kill/send/switch) still target `*claude*';
-;; extra instances are interacted with directly in their buffers (like vterm)
-;; or via the list buffer above.
+;; Until 2026-10 this file reimplemented instances on top of claude-code
+;; 0.1.0, which hard-coded a single `*claude*' buffer.
 
 ;;; Code:
 
 (require 'claude-code)
+(require 'cl-lib)
 (require 'tabulated-list)
 
-(defun claude-code-multi--unique (bare)
-  "Return BARE, or BARE<N>, such that buffer `*BARE*' is not already live."
-  (let ((name bare) (i 1))
-    (while (get-buffer (format "*%s*" name))
-      (setq i (1+ i)
-            name (format "%s<%d>" bare i)))
-    name))
+(defun claude-code-multi--instance-names (dir)
+  "Names of the Claude instances running for DIR (\"default\" when unnamed)."
+  (mapcar (lambda (buf)
+            (or (claude-code--extract-instance-name-from-buffer-name
+                 (buffer-name buf))
+                "default"))
+          (claude-code--find-claude-buffers-for-directory dir)))
 
-(defun claude-code-multi--auto-name ()
-  "Return the next free auto instance label: \"1\", \"2\", …"
-  (let ((i 1))
-    (while (get-buffer (format "*claude:%d*" i))
+(defun claude-code-multi--auto-name (dir)
+  "Return the next free numeric instance name for DIR: \"1\", \"2\", …"
+  (let ((taken (claude-code-multi--instance-names dir))
+        (i 1))
+    (while (member (number-to-string i) taken)
       (setq i (1+ i)))
     (number-to-string i)))
 
 ;;;###autoload
-(defun claude-code-multi-new (name)
-  "Start a NEW Claude instance in buffer `*claude:NAME*' with its own context.
-Runs in the current project root, like `claude-code'.  Called interactively,
-prompt for NAME (empty = auto-numbered).  Coexists with the default `*claude*'.
-
-Mirrors `claude-code--start', which is not reusable here because it hardcodes
-the `*claude*' buffer name (claude-code.el v0.1.0)."
+(defun claude-code-multi-new (name &optional dir)
+  "Start a new Claude instance called NAME in DIR and switch to it.
+DIR defaults to the directory `claude-code' would use (the project root).
+Called interactively, prompt for NAME; empty means auto-numbered."
   (interactive
-   (list (let ((n (read-string "Claude instance name (empty = auto): ")))
-           (if (string-empty-p n) (claude-code-multi--auto-name) n))))
-  (require 'eat)
-  (let* ((bare (claude-code-multi--unique (format "claude:%s" name)))
-         (dir (funcall #'project-root (project-current t)))
-         (default-directory dir)
-         (buffer (get-buffer-create (format "*%s*" bare))))
-    (with-current-buffer buffer
-      (cd dir)
-      (setq-local eat-term-name claude-code-term-name)
-      (let ((process-adaptive-read-buffering nil))
-        (apply #'eat-make bare claude-code-program nil claude-code-program-switches))
-      (setq-local eat-term-name claude-code-term-name)
-      (claude-code--setup-repl-faces)
-      (run-hooks 'claude-code-start-hook)
-      (sleep-for claude-code-startup-delay)
-      (display-buffer buffer))
-    (pop-to-buffer buffer)
-    buffer))
-
-;; Repurpose the prefix arg of `claude-code' to mean "new instance" (vterm-style).
-(define-advice claude-code (:around (orig &optional arg) claude-code-multi)
-  "With a prefix ARG, launch a NEW independent Claude instance instead of
-prompting for a directory into the single `*claude*' buffer."
-  (if arg
-      (call-interactively #'claude-code-multi-new)
-    (funcall orig arg)))
+   (list (read-string "Claude instance name (empty = auto): ")))
+  (let* ((dir (or dir (claude-code--directory)))
+         (name (if (string-empty-p name)
+                   (claude-code-multi--auto-name dir)
+                 name)))
+    (when (member name (claude-code-multi--instance-names dir))
+      (user-error "Instance %s already runs for %s"
+                  name (abbreviate-file-name dir)))
+    ;; Upstream asks for the instance name itself; answer for it, and pin
+    ;; the directory the same way `claude-code-start-in-directory' does.
+    (cl-letf (((symbol-function 'claude-code--directory) (lambda () dir))
+              ((symbol-function 'claude-code--prompt-for-instance-name)
+               (lambda (&rest _) name)))
+      (claude-code--start nil nil t t))))
 
 ;;;; Instance list (tabulated-list) — select / rename / kill
-
-(defun claude-code-multi--instances ()
-  "Return live Claude instance buffers.
-An instance buffer's name starts with `*claude' and has a process."
-  (seq-filter (lambda (b)
-                (let ((n (buffer-name b)))
-                  (and n (string-prefix-p "*claude" n) (get-buffer-process b))))
-              (buffer-list)))
 
 (defun claude-code-multi--list-entries ()
   "Build `tabulated-list-entries' from the live Claude instances."
   (mapcar (lambda (b)
-            (let ((proc (get-buffer-process b)))
-              (list b (vector (buffer-name b)
-                              (if (process-live-p proc) "live" "dead")
-                              (abbreviate-file-name
-                               (buffer-local-value 'default-directory b))))))
-          (claude-code-multi--instances)))
+            (let ((name (buffer-name b))
+                  (proc (get-buffer-process b)))
+              (list b (vector
+                       (or (claude-code--extract-instance-name-from-buffer-name name)
+                           "default")
+                       (if (process-live-p proc) "live" "dead")
+                       (abbreviate-file-name
+                        (or (claude-code--extract-directory-from-buffer-name name)
+                            (buffer-local-value 'default-directory b)))))))
+          (claude-code--find-all-claude-buffers)))
 
 (defun claude-code-multi--tabulated-buffer ()
   "Return the instance buffer on the current line, or signal an error."
@@ -108,12 +92,21 @@ An instance buffer's name starts with `*claude' and has a process."
   (switch-to-buffer-other-window (claude-code-multi--tabulated-buffer)))
 
 (defun claude-code-multi-list-rename (new-name)
-  "Rename the buffer of the Claude instance on the current line to NEW-NAME."
+  "Rename the instance on the current line to NEW-NAME.
+Only the instance part of the buffer name changes: upstream finds an
+instance's directory from `*claude:DIR:INSTANCE*', so the rest must stay."
   (interactive
-   (list (read-string "New buffer name: "
-                      (buffer-name (claude-code-multi--tabulated-buffer)))))
-  (with-current-buffer (claude-code-multi--tabulated-buffer)
-    (rename-buffer new-name t))
+   (list (read-string "New instance name: "
+                      (claude-code--extract-instance-name-from-buffer-name
+                       (buffer-name (claude-code-multi--tabulated-buffer))))))
+  (let* ((b (claude-code-multi--tabulated-buffer))
+         (dir (claude-code--extract-directory-from-buffer-name (buffer-name b))))
+    (when (string-empty-p new-name)
+      (user-error "Instance name cannot be empty"))
+    (when (member new-name (claude-code-multi--instance-names dir))
+      (user-error "Instance %s already runs for %s" new-name dir))
+    (with-current-buffer b
+      (rename-buffer (format "*claude:%s:%s*" dir new-name))))
   (revert-buffer))
 
 (defun claude-code-multi-list-kill ()
@@ -142,8 +135,8 @@ The header line is left to `tabulated-list-mode' for the column titles."
 
 (define-derived-mode claude-code-multi-list-mode tabulated-list-mode "Claude-List"
   "Major mode listing running Claude instances."
-  (setq tabulated-list-format [("Buffer" 30 t) ("Status" 6 t) ("Directory" 50 t)]
-        tabulated-list-sort-key '("Buffer" . nil)
+  (setq tabulated-list-format [("Instance" 20 t) ("Status" 6 t) ("Directory" 50 t)]
+        tabulated-list-sort-key '("Directory" . nil)
         tabulated-list-entries #'claude-code-multi--list-entries)
   (claude-code-multi--update-header)
   (tabulated-list-init-header))
@@ -158,10 +151,9 @@ The header line is left to `tabulated-list-mode' for the column titles."
       (tabulated-list-print))
     (pop-to-buffer buf)))
 
-;; Discoverable keys in the upstream command map.
-(when (boundp 'claude-code-command-map)
-  (define-key claude-code-command-map (kbd "n") #'claude-code-multi-new)
-  (define-key claude-code-command-map (kbd "l") #'claude-code-multi-list))
+;; `l' is free in the upstream command map (`n' is its send-escape, `i' its
+;; new-instance).
+(define-key claude-code-command-map (kbd "l") #'claude-code-multi-list)
 
 (provide 'claude-code-multi)
 ;;; claude-code-multi.el ends here

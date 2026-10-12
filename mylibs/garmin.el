@@ -2,7 +2,7 @@
 
 ;; Author: Richard Bonichon
 ;; Version: 0.1.0
-;; Package-Requires: ((emacs "28.1") (tablist "1.0"))
+;; Package-Requires: ((emacs "28.1") (tablist "1.0") (transient "0.5"))
 ;; Keywords: sports, garmin
 
 ;;; Commentary:
@@ -25,7 +25,10 @@
 ;; against; press `m' to toggle.  Both overrides are stored outside GarminDB's
 ;; tree so they survive a re-sync.
 ;;
-;; Keys:
+;; `?' pops the `garmin-list-menu' transient, which lists everything the
+;; buffer can do (visit, edit, extract, analyze, month navigation); the
+;; direct keys stay available:
+;;
 ;;   x      extract the activity on the current line (runs the import pipeline)
 ;;   e      edit the title     t   set session type    m   toggle marker
 ;;   M-n    next month        M-p    previous month        .   back to today
@@ -41,6 +44,7 @@
 (require 'subr-x)
 (require 'tabulated-list)
 (require 'tablist)
+(require 'transient)
 
 (defgroup garmin nil
   "Browse Garmin activities."
@@ -320,12 +324,13 @@ signal it is a guess; an unknown type shows a shadowed em-dash."
      (t (propertize "—" 'face 'shadow)))))
 
 (defun garmin-list--update-header ()
-  "Refresh the tab line to show the current month and key hints.
-The header line is left to `tabulated-list-mode' for the column titles."
+  "Refresh the tab line to show the current month.
+The commands themselves live in the `garmin-list-menu' transient (`?'),
+so the tab line only carries the month.  The header line is left to
+`tabulated-list-mode' for the column titles."
   (setq-local tab-line-format
-        (format " Garmin — %04d-%02d   [M-p/M-n month] [. today] [RET run] \
-[TAB week] [a analyze] [e title] [t type] [m mark] [x/X extract] [g rescan] [q quit]"
-                (car garmin-list--month) (cdr garmin-list--month))))
+              (format " Garmin — %04d-%02d   [? menu]"
+                      (car garmin-list--month) (cdr garmin-list--month))))
 
 (defun garmin-list--goto-month (year month)
   "Display activities for YEAR and MONTH and reprint."
@@ -593,8 +598,43 @@ The activity must be extracted first (press `x')."
       (message "garmin: analyzing %s (async — see *garmin-analyze*)"
                (file-name-nondirectory session)))))
 
+;;; Transient menu
+
+(transient-define-prefix garmin-list-menu ()
+  "Dispatch menu for `garmin-list-mode', bound to `?'.
+Everything the activity list can do, so the tab line does not have to
+spell the bindings out.  Suffixes that only touch the line at point or
+the displayed month keep the menu open."
+  [["Visit"
+    ("RET" "Run org"        garmin-list-visit-run)
+    ("TAB" "Week journal"   garmin-list-visit-week)]
+   ["Edit"
+    ("e"   "Title"          garmin-list-edit-title :transient t)
+    ("t"   "Session type"   garmin-list-edit-type :transient t)
+    ("m"   "Toggle marker"  garmin-list-toggle-marker :transient t)]
+   ["Extract & analyze"
+    ("x"   "This activity"  garmin-list-extract :transient t)
+    ("X"   "Whole month"    garmin-list-extract-month)
+    ("a"   "Analyze (Claude)" garmin-list-analyze)]]
+  [["Month"
+    ("M-n" "Next"           garmin-list-next-month :transient t)
+    ("M-p" "Previous"       garmin-list-previous-month :transient t)
+    ("."   "Today"          garmin-list-current-month :transient t)]
+   ["List"
+    ("g"   "Rescan"         revert-buffer :transient t)
+    ("s"   "Sort column"    tablist-sort :transient t)
+    ("q"   "Quit menu"      transient-quit-one)]]
+  ;; Move point without leaving the menu.
+  [""
+   :hide always
+   ("n"      "Next line"     next-line :transient t)
+   ("p"      "Previous line" previous-line :transient t)
+   ("<down>" "Next line"     next-line :transient t)
+   ("<up>"   "Previous line" previous-line :transient t)])
+
 (defvar-keymap garmin-list-mode-map
   :doc "Keymap for `garmin-list-mode'."
+  "?"   #'garmin-list-menu
   "a"   #'garmin-list-analyze
   "e"   #'garmin-list-edit-title
   "X"   #'garmin-list-extract-month

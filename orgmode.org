@@ -85,7 +85,11 @@ https://hugocisneros.com/org-config/
      ;; allow creation of new files or parents
      org-refile-allow-creating-parent-nodes 'confirm
      ;; Highlight Latex code
-     org-highlight-latex-and-related '(latex))
+     org-highlight-latex-and-related '(latex)
+     ;; use html5 on html exports
+     org-html-html5-fancy t
+     org-html-doctype-alist "html5"
+     )
     :config
     ;; (rb/maybe-load-feature 'ol-notmuch)
     ;; Turn on org-mode minor modes for mails

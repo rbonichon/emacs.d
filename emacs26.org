@@ -3749,22 +3749,32 @@ menu, =C-c C-r= session browser.
 Beads is a git-backed issue tracker for AI based workflow. It allows to share
 context between AIs.
 
-#+begin_src emacs-lisp 
+Since 2026-09-29 the CLI is =br= (obr, beads_rust: SQLite + JSONL), not =bd=.
+beads.el's br backend lags br 0.7: [[file:mylibs/beads-br.el][beads-br]] fixes list, create, update
+and filters. Recheck it after updating beads.el (=:rev :newest=).
+
+#+begin_src emacs-lisp
 (use-package beads
   :vc (:url "https://codeberg.org/ctietze/beads.el" :lisp-dir "lisp" :rev :newest)
-  ;; bd 1.2.2 keeps issues in Dolt under .beads/embeddeddolt/ and has no daemon,
-  ;; while beads.el discovers a workspace by looking for .beads/*.db. CLI-only
-  ;; skips that lookup and lets bd resolve the workspace itself.
-  :custom (beads-client-connection-strategy 'cli)
+  ;; br has no daemon. Naming it explicitly keeps auto-detection from picking
+  ;; bd if it ever comes back on the PATH.
+  :custom
+  (beads-client-connection-strategy 'cli)
+  (beads-cli-program "br")
   :config
-  ;; `bd show --json' returns a one-element array, but beads.el expects a single
-  ;; issue object, so every field reads as nil and the detail view errors out.
+  ;; `br show --json' (like bd's) returns a one-element array, but beads.el
+  ;; expects a single issue object, so every field reads as nil and the
+  ;; detail view errors out.
   (defun rb/beads-client-show-unwrap (result)
     "Unwrap a one-element list of alists into the issue alist itself."
     (if (and (consp result) (consp (car result)) (consp (caar result)))
         (car result)
       result))
   (advice-add 'beads-client-show :filter-return #'rb/beads-client-show-unwrap))
+
+(use-package beads-br
+  :load-path "~/.emacs.d/mylibs/"
+  :after beads)
 #+end_src
 
 * Consult-omni

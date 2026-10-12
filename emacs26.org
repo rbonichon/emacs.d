@@ -1490,7 +1490,7 @@ Entry ids are left alone so that entries keep matching their feed."
 #+end_src
 
 Entry classes are shown Tufte-style: titles stay in plain ink — unread in
-the main foreground, read dimmed, nothing bold — and a single coloured bar in
+the main foreground, read dimmed, nothing bold — and a single coloured dot in
 the left margin carries the class.  Hues are kept to about seven so they stay
 distinguishable, and are taken from the Modus palette (with overrides) so they
 follow ~modus-themes-toggle~ and the desktop theme.  The first class in
@@ -1509,7 +1509,7 @@ follow ~modus-themes-toggle~ and the desktop theme.  The first class in
 Each element is (NAME PALETTE-COLOR TAG...), PALETTE-COLOR being a Modus
 palette entry.")
 
-  (defconst rb/elfeed-class-mark "▌"
+  (defconst rb/elfeed-class-mark "●"
     "String shown before an entry title to mark its class.")
 
   (defun rb/elfeed-class-face (name)

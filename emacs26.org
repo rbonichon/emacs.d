@@ -1465,6 +1465,87 @@ Entry ids are left alone so that entries keep matching their feed."
       (message "rb/elfeed-rewrite-db-links: rewrote %d link(s)" count)))
 #+end_src
 
+Entry classes are shown Tufte-style: titles stay in plain ink — unread in
+the main foreground, read dimmed, nothing bold — and a single coloured bar in
+the left margin carries the class.  Hues are kept to about seven so they stay
+distinguishable, and are taken from the Modus palette (with overrides) so they
+follow ~modus-themes-toggle~ and the desktop theme.  The first class in
+~rb/elfeed-classes~ whose tags match an entry wins.
+
+#+begin_src emacs-lisp
+  (defvar rb/elfeed-classes
+    '((pl          blue    cs ocaml rust pl lean maths nix linux emacs)
+      (security    red     security)
+      (blockchain  magenta blockchain zk ethereum cryptography defi audit)
+      (systems     cyan    engineering software computer os tech systems distributed)
+      (science     green   science quantum)
+      (life        yellow  life)
+      (leisure     fg-dim  comics guitar yt podcasts music))
+    "Entry classes for the elfeed search margin mark.
+Each element is (NAME PALETTE-COLOR TAG...), PALETTE-COLOR being a Modus
+palette entry.")
+
+  (defconst rb/elfeed-class-mark "▌"
+    "String shown before an entry title to mark its class.")
+
+  (defun rb/elfeed-class-face (name)
+    "Return the face symbol for elfeed class NAME."
+    (intern (format "rb/elfeed-class-%s" name)))
+
+  (defun rb/elfeed-refresh-faces (&rest _)
+    "Set up elfeed title and class faces from the current theme.
+Run on `enable-theme-functions', since enabling a theme resets them."
+    (set-face-attribute 'elfeed-search-unread-title-face nil :weight 'normal)
+    (pcase-dolist (`(,name ,color . ,_) rb/elfeed-classes)
+      (let ((face (rb/elfeed-class-face name)))
+        (unless (facep face)
+          (make-face face))
+        (set-face-attribute
+         face nil :weight 'normal
+         :foreground (or (ignore-errors
+                           (modus-themes-get-color-value color :with-overrides))
+                         'unspecified)))))
+
+  (defun rb/elfeed-entry-class-face (entry)
+    "Return the class face of ENTRY, or nil if it has no class."
+    (let ((tags (elfeed-entry-tags entry)))
+      (cl-loop for (name _color . class-tags) in rb/elfeed-classes
+               when (cl-intersection class-tags tags)
+               return (rb/elfeed-class-face name))))
+
+  (defun rb/elfeed-search-print-entry (entry)
+    "Print ENTRY like `elfeed-search-print-entry--default', with a class mark."
+    (let* ((date (elfeed-search-format-date (elfeed-entry-date entry)))
+           (title (or (elfeed-meta entry :title) (elfeed-entry-title entry) ""))
+           (title-faces (elfeed-search--faces (elfeed-entry-tags entry)))
+           (class-face (rb/elfeed-entry-class-face entry))
+           (feed (elfeed-entry-feed entry))
+           (feed-title
+            (when feed
+              (or (elfeed-meta feed :title) (elfeed-feed-title feed))))
+           (tags (mapcar #'symbol-name (elfeed-entry-tags entry)))
+           (tags-str (mapconcat
+                      (lambda (s) (propertize s 'face 'elfeed-search-tag-face))
+                      tags ","))
+           (title-width (- (window-width) 12 elfeed-search-trailing-width))
+           (title-column (elfeed-format-column
+                          title (elfeed-clamp
+                                 elfeed-search-title-min-width
+                                 title-width
+                                 elfeed-search-title-max-width)
+                          :left)))
+      (insert (propertize date 'face 'elfeed-search-date-face) " ")
+      (insert (if class-face
+                  (propertize rb/elfeed-class-mark 'face class-face)
+                " ")
+              " ")
+      (insert (propertize title-column 'face title-faces 'kbd-help title) " ")
+      (when feed-title
+        (insert (propertize feed-title 'face 'elfeed-search-feed-face) " "))
+      (when tags
+        (insert "(" tags-str ")"))))
+#+end_src
+
   #+begin_src emacs-lisp
     (use-package elfeed
       :after org
@@ -1488,47 +1569,9 @@ Entry ids are left alone so that entries keep matching their feed."
                                     :remove 'unread
                                     :add 'maybe_later))
 
-      (defface emacs-elfeed-entry
-        '((t :weight bold :underline "#f1c40f"))
-        "Marks an emacs Elfeed entry.")
-
-      (push '(emacs emacs-elfeed-entry) elfeed-search-face-alist)
-
-      (defface life-elfeed-entry '((t :background "#dddddd"))
-        "Marks an life Elfeed entry.")
-
-      (push '(life life-elfeed-entry) elfeed-search-face-alist)
-      ;; '(:height 1.0 :weight bold :foreground "#005522" :background "#EFFFEF"))
-
-      (defface comics-elfeed-entry
-        '((t :weight bold :underline "#9b59b6"))
-        "Marks an comics Elfeed entry.")
-
-      (push '(comics comics-elfeed-entry) elfeed-search-face-alist)
-
-      (defface ocaml-elfeed-entry
-        '((t :weight bold :underline "#2c3e50"))
-        "Marks an ocaml Elfeed entry.")
-
-      (push '(ocaml ocaml-elfeed-entry) elfeed-search-face-alist)
-
-      (defface security-elfeed-entry
-        '((t :weight bold :underline "#e67e22"))
-        "Marks a tagged security Elfeed entry.")
-
-      (push '(security security-elfeed-entry) elfeed-search-face-alist)
-
-      (defface engineering-elfeed-entry
-        '((t :weight bold :underline "#2ecc71"))
-        "Marks a tagged software engineering Elfeed entry.")
-
-      (push '(engineering engineering-elfeed-entry) elfeed-search-face-alist)
-
-      (defface podcasts-elfeed-entry
-        '((t :weight bold :background "#1abc9c"))
-        "Marks a tagged software podcasts Elfeed entry.")
-
-      (push '(podcasts podcasts-elfeed-entry) elfeed-search-face-alist)
+      (setq elfeed-search-print-entry-function #'rb/elfeed-search-print-entry)
+      (rb/elfeed-refresh-faces)
+      (add-hook 'enable-theme-functions #'rb/elfeed-refresh-faces)
 
       ;; Define some special keys for search
       (define-key elfeed-search-mode-map (kbd "e")

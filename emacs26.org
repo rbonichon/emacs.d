@@ -36,8 +36,8 @@
 
 #+begin_src emacs-lisp
   ;; don't let Customize mess with my .emacs
-  (setq custom-file (concat home-emacs-dir "custom.el"))
-  ;;  (load custom-file 'noerror)
+  (setq custom-file (locate-user-emacs-file "custom.el"))
+  (load custom-file 'noerror 'nomessage)
 
   ;; Control backup policy
   (defvar mybackup-directory (concat user-emacs-directory "backups"))
@@ -90,8 +90,17 @@
     (set-selection-coding-system 'utf-8)
     (prefer-coding-system 'utf-8)
 
-    ;; Revert to on-disk version when buffer has no changes
+    ;; Revert to on-disk version when buffer has no changes, Dired and other
+    ;; non-file buffers included
+    (setq global-auto-revert-non-file-buffers t)
     (global-auto-revert-mode t)
+
+    ;; Remember recently edited files, and where point was in each file
+    (recentf-mode 1)
+    (save-place-mode 1)
+
+    ;; Prompt in the minibuffer, never through a GUI dialog box
+    (setq use-dialog-box nil)
 
     ;; font-locking
     (global-font-lock-mode t)
@@ -3398,6 +3407,7 @@ Retrieve data trough ~curl~
     ;; Persist history over Emacs restarts. Vertico sorts by history position.
     (use-package savehist
       :init
+      (setq history-length 25)
       (savehist-mode))
 
     ;; A few more useful configurations...

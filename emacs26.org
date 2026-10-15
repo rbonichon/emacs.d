@@ -3691,7 +3691,8 @@ See https://github.com/xenodium/chatgpt-shell
 
 #+begin_src emacs-lisp
   (use-package aidermacs
-    :bind (("C-c a" . aidermacs-transient-menu))
+    ;; C-c a is org-agenda's
+    :bind (("C-c A" . aidermacs-transient-menu))
     :config
     ;; Export the key for the aider subprocess; sourced from auth-source.
     (setenv "ANTHROPIC_API_KEY" (rb/anthropic-api-key))

@@ -167,10 +167,19 @@
 
 ** Authentication
 
- Restrict =auth-sources= to 1 encrypted file, no .authinfo nor .netrc here
+ Mail secrets come from the password store (=~/.password-store=) through
+ =auth-source-pass=: the same entries mbsync and msmtp read in nix-config's
+ =home/profiles/mail.nix=, so each secret exists once. Everything else stays in
+ the one encrypted =~/.authinfo.gpg=; no plain .authinfo nor .netrc here.
+
+ Entries are named =HOST:PORT/USER= (e.g. =smtp.gmail.com:587/richard.bonichon@gmail.com=).
+ auth-source-pass only matches that form when the query carries a user, hence
+ =smtpmail-smtp-user= in the smtpmail setup below.
 
 #+begin_src emacs-lisp
+  (require 'auth-source-pass)
   (setq auth-sources '((:source "~/.authinfo.gpg")))
+  (auth-source-pass-enable)   ; prepends `password-store', so it is tried first
 #+end_src
 
 ** Pinentry & gpg2
@@ -238,10 +247,11 @@ passage.el owns the =<store>/.*\.age= entry in =auto-mode-alist= (=passage-view-
 masks the password and renders otp headers). The shim below therefore does *not*
 register a competing =pass-view-mode= entry for the same regexp.
 
-Its =auth-source= backend is deliberately *not* enabled: =auth-sources= is
-restricted to =~/.authinfo.gpg= (see [[*Authentication]]), and appending a second
-backend would change resolution order for mu4e/msmtp. Enable it only if the mail
-secrets are moved into the store:
+Its =auth-source= backend is deliberately *not* enabled: mail secrets already
+resolve through =auth-source-pass= (see [[*Authentication]]), and the shim below
+redirects =auth-source-pass= to this store. Once this section is tangled, the
+=smtp.gmail.com:587/…= entry must be migrated here with the rest, and
+=passwordCommand= in nix-config's =home/profiles/mail.nix= switched to =passage=.
 
 #+begin_src emacs-lisp :tangle no
   ;; (auth-source-passage-enable)   ; appends `passage-store' to `auth-sources'
@@ -1672,6 +1682,7 @@ Run on `enable-theme-functions', since enabling a theme resets them."
           smtpmail-starttls-credentials '(("smtp.gmail.com" "587" nil nil))
           starttls-extra-arguments nil
           starttls-gnutls-program "gnutls-cli"
+          smtpmail-smtp-user        "richard.bonichon@gmail.com"
           starttls-extra-arguments nil
           starttls-use-gnutls t)
   #+end_src

@@ -1612,7 +1612,11 @@ Run on `enable-theme-functions', since enabling a theme resets them."
                                     :remove 'unread
                                     :add 'maybe_later))
 
-      (setq elfeed-search-print-entry-function #'rb/elfeed-search-print-entry)
+      ;; Classes are shown by the margin mark only.  Reset the alist to its
+      ;; default so the old per-tag (bold, underlined) faces do not survive
+      ;; in a running session.
+      (setq elfeed-search-face-alist '((unread elfeed-search-unread-title-face))
+            elfeed-search-print-entry-function #'rb/elfeed-search-print-entry)
       (rb/elfeed-refresh-faces)
       (add-hook 'enable-theme-functions #'rb/elfeed-refresh-faces)
 

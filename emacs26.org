@@ -1678,11 +1678,11 @@ Run on `enable-theme-functions', since enabling a theme resets them."
     (setq message-send-mail-function 'smtpmail-send-it
           smtpmail-smtp-server      "smtp.gmail.com"
           smtpmail-smtp-service     587
+          smtpmail-smtp-user        "richard.bonichon@gmail.com"
           smtpmail-debug-info       t
           smtpmail-starttls-credentials '(("smtp.gmail.com" "587" nil nil))
           starttls-extra-arguments nil
           starttls-gnutls-program "gnutls-cli"
-          smtpmail-smtp-user        "richard.bonichon@gmail.com"
           starttls-extra-arguments nil
           starttls-use-gnutls t)
   #+end_src
@@ -1758,9 +1758,11 @@ function of notmuch.
           (:name "flagged"   :query "tag:flagged"      :sort-order newest-first :search-type tree :key "f")
           (:name "all mail"  :query "*"                :search-type tree :key "a")))
 
-  ;; File carbon-copies of sent OVH mail into the OVH "Sent Messages" maildir
+  ;; File carbon-copies of sent OVH mail into the OVH "Sent Messages" maildir.
+  ;; Gmail files mail sent via SMTP into [Gmail]/Sent Mail itself: no Fcc.
   (setq notmuch-fcc-dirs
         '(("parents.delegues@apepeyronnette.com" . "pardel/Sent Messages -unread -inbox +sent")
+          ("richard.bonichon@gmail.com" . nil)
           (".*" . "sent -unread -inbox +sent")))
 
   ;; --- Reply From is driven by the matching mu4e context (profile) ---
@@ -1961,13 +1963,14 @@ itself, so the context only carries the text."
             (setq mu4e-mu-binary (executable-find "mu"))
             (setq mu4e-maildir "~/.maildir")))
 
-        ;; --- OVH (apepeyronnette) profile — active on this machine ---
-        ;; Mailbox is synced by `mbsync pardel' into ~/.mail/pardel.
+        ;; --- Profiles active on this machine ---
+        ;; OVH (apepeyronnette): synced by `mbsync pardel' into ~/.mail/pardel.
+        ;; Gmail (personal):     synced by `mbsync gmail'  into ~/.mail/gmail.
         (when (executable-find "mu")
           (with-eval-after-load 'mu4e
             (setq mu4e-mu-binary (executable-find "mu")
                   mu4e-maildir "~/.mail"
-                  mu4e-get-mail-command "mbsync pardel"
+                  mu4e-get-mail-command "mbsync pardel gmail"
                   mu4e-change-filenames-when-moving t ; needed for mbsync
                   mu4e-update-interval (* 5 60)
                   mu4e-attachment-dir (expand-file-name "~/Downloads/attachments")
@@ -1979,6 +1982,22 @@ itself, so the context only carries the text."
             ;; that decrypts ~/.authinfo.gpg when sending mail.
             (make-directory mu4e-attachment-dir t)
 
+            ;; --- Per-context bookmarks and maildir shortcuts ---
+            ;; Both live in each context's `:vars', so switching context (`;')
+            ;; swaps them and mu4e redraws the main view with the new set.
+            ;; Every context must set them: leaving one does not restore the
+            ;; previous value.
+            (defun rb/mu4e-context-bookmarks (root)
+              "The usual bookmarks, restricted to the maildirs under ROOT."
+              (let ((scope (format "maildir:\"%s/*\"" root)))
+                (mapcar (lambda (b)
+                          (plist-put (copy-sequence b) :query
+                                     (format "%s AND (%s)" scope (plist-get b :query))))
+                        '((:name "Unread messages" :query "flag:unread AND NOT flag:trashed" :key ?u)
+                          (:name "Today's messages" :query "date:today..now" :key ?t)
+                          (:name "Last 7 days" :query "date:7d..now" :hide-unread t :key ?w)
+                          (:name "Messages with images" :query "mime:image/*" :key ?p)))))
+
             (setq mu4e-contexts
                   (list
                    (make-mu4e-context
@@ -1988,24 +2007,54 @@ itself, so the context only carries the text."
                     (lambda (msg)
                       (when msg
                         (string-prefix-p "/pardel" (mu4e-message-field msg :maildir))))
-                    :vars '((user-mail-address . "parents.delegues@apepeyronnette.com")
+                    :vars `((user-mail-address . "parents.delegues@apepeyronnette.com")
                             (user-full-name    . "Parents délégués Peyronnette")
                             (mu4e-drafts-folder . "/pardel/Drafts")
                             (mu4e-sent-folder   . "/pardel/Sent Messages")
                             (mu4e-trash-folder  . "/pardel/Trash")
                             (mu4e-refile-folder . "/pardel/Inbox")
+                            (mu4e-bookmarks . ,(rb/mu4e-context-bookmarks "/pardel"))
+                            (mu4e-maildir-shortcuts . (("/pardel/Inbox"         . ?i)
+                                                       ("/pardel/Sent Messages" . ?s)
+                                                       ("/pardel/Trash"         . ?t)))
                             (smtpmail-smtp-user    . "parents.delegues@apepeyronnette.com")
                             (smtpmail-smtp-server  . "ssl0.ovh.net")
                             (smtpmail-smtp-service . 587)
                             (smtpmail-stream-type  . starttls)
+                            ;; OVH does not keep a copy of mail sent via SMTP.
+                            ;; Set in every context: leaving one does not
+                            ;; restore the previous value.
+                            (mu4e-sent-messages-behavior . sent)
                             ;; Read by `rb/message-context-signature'.  Not a
                             ;; mu4e variable: switching context just sets it.
-                            (rb/signature . "Richard Bonichon, pour les parents délégués")))))
-
-            (setq mu4e-maildir-shortcuts
-                  '(("/pardel/Inbox"         . ?i)
-                    ("/pardel/Sent Messages" . ?s)
-                    ("/pardel/Trash"         . ?t)))
+                            (rb/signature . "Richard Bonichon, pour les parents délégués")))
+                   (make-mu4e-context
+                    :name "gmail"
+                    :enter-func (lambda () (mu4e-message "mu4e Gmail (personal) context"))
+                    :match-func
+                    (lambda (msg)
+                      (when msg
+                        (string-prefix-p "/gmail" (mu4e-message-field msg :maildir))))
+                    :vars `((user-mail-address . "richard.bonichon@gmail.com")
+                            (user-full-name    . "Richard Bonichon")
+                            (mu4e-drafts-folder . "/gmail/[Gmail]/Drafts")
+                            (mu4e-sent-folder   . "/gmail/[Gmail]/Sent Mail")
+                            (mu4e-trash-folder  . "/gmail/[Gmail]/Trash")
+                            (mu4e-refile-folder . "/gmail/[Gmail]/All Mail")
+                            (mu4e-bookmarks . ,(rb/mu4e-context-bookmarks "/gmail"))
+                            (mu4e-maildir-shortcuts . (("/gmail/Inbox"             . ?i)
+                                                       ("/gmail/[Gmail]/Sent Mail" . ?s)
+                                                       ("/gmail/[Gmail]/Trash"     . ?t)
+                                                       ("/gmail/[Gmail]/All Mail"  . ?a)))
+                            ;; The user is what auth-source-pass matches on:
+                            ;; smtp.gmail.com:587/richard.bonichon@gmail.com
+                            (smtpmail-smtp-user    . "richard.bonichon@gmail.com")
+                            (smtpmail-smtp-server  . "smtp.gmail.com")
+                            (smtpmail-smtp-service . 587)
+                            (smtpmail-stream-type  . starttls)
+                            ;; Gmail files mail sent via SMTP into [Gmail]/Sent
+                            ;; Mail itself; a local copy would show up twice.
+                            (mu4e-sent-messages-behavior . delete)))))
 
             ;; --- Thread folding: collapsed unless the thread has new mail ---
             ;; `mu4e-thread-fold' walks a thread from its root down and, while

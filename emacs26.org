@@ -1589,6 +1589,86 @@ Run on `enable-theme-functions', since enabling a theme resets them."
         (insert "(" tags-str ")"))))
 #+end_src
 
+** Search menu
+
+~?~ in the search buffer opens a transient listing everything
+~elfeed-search-mode-map~ offers, plus the filter presets.  The default filter
+hides entries tagged =yt=; ~t~ toggles them in the current filter.
+
+#+begin_src emacs-lisp
+  (require 'transient)
+
+  (defun rb/elfeed-filter-emacs ()
+    "Show unread Emacs entries of the last 6 months."
+    (interactive)
+    (elfeed-search-set-filter "@6-months-ago +unread +emacs -sx"))
+
+  (defun rb/elfeed-filter-year ()
+    "Show unread entries of the last 12 months, YouTube excluded."
+    (interactive)
+    (elfeed-search-set-filter "@12-months-ago +unread -yt"))
+
+  (defun rb/elfeed-filter-music ()
+    "Show music entries."
+    (interactive)
+    (elfeed-search-set-filter "+music"))
+
+  (defun rb/elfeed-filter-youtube ()
+    "Show unread YouTube entries of the last 6 months."
+    (interactive)
+    (elfeed-search-set-filter "@6-months-ago +unread +yt"))
+
+  (defun rb/elfeed-filter-toggle-youtube ()
+    "Toggle exclusion of entries tagged yt in the current filter."
+    (interactive)
+    (let ((terms (split-string elfeed-search-filter)))
+      (elfeed-search-set-filter
+       (string-join (if (member "-yt" terms)
+                        (delete "-yt" terms)
+                      (append (delete "+yt" terms) '("-yt")))
+                    " "))))
+
+  (transient-define-prefix rb/elfeed-menu ()
+    "Dispatch menu for `elfeed-search-mode', bound to `?'."
+    [["Filter"
+      ("s"   "Live filter"      elfeed-search-live-filter)
+      ("S"   "Set filter"       elfeed-search-set-filter)
+      ("c"   "Default (no yt)"  elfeed-search-clear-filter :transient t)
+      ("t"   "Toggle yt"        rb/elfeed-filter-toggle-youtube :transient t)]
+     ["Presets"
+      ("e"   "Emacs"            rb/elfeed-filter-emacs :transient t)
+      ("d"   "Last 12 months"   rb/elfeed-filter-year :transient t)
+      ("m"   "Music"            rb/elfeed-filter-music :transient t)
+      ("v"   "YouTube"          rb/elfeed-filter-youtube :transient t)]
+     ["Tags"
+      ("r"   "Mark read"        elfeed-search-untag-all-unread :transient t)
+      ("u"   "Mark unread"      elfeed-search-tag-all-unread :transient t)
+      ("+"   "Add tag"          elfeed-search-tag-all :transient t)
+      ("-"   "Remove tag"       elfeed-search-untag-all :transient t)
+      ("@"   "Later"            rb/elfeed-mark-for-later :transient t)]]
+    [["Entry"
+      ("RET" "Show"             elfeed-search-show-entry)
+      ("b"   "Browse"           elfeed-search-browse-url)
+      ("B"   "Browse with…"     rb/elfeed-open-in-browser)
+      ("y"   "Yank URL"         elfeed-search-yank)
+      ("A"   "Download audio"   yt-elfeed/download-audio)]
+     ["Feeds"
+      ("g"   "Refresh"          elfeed-search-update--force :transient t)
+      ("G"   "Fetch"            elfeed-search-fetch :transient t)]
+     ["Quit"
+      ("q"   "Save & exit"      rb/elfeed-save-db-and-exit)
+      ("h"   "Describe mode"    describe-mode)]]
+    ;; Move point without leaving the menu.
+    [""
+     :hide always
+     ("n"      "Next line"      next-line :transient t)
+     ("p"      "Previous line"  previous-line :transient t)
+     ("<down>" "Next line"      next-line :transient t)
+     ("<up>"   "Previous line"  previous-line :transient t)
+     ("<"      "First entry"    elfeed-search-first-entry :transient t)
+     (">"      "Last entry"     elfeed-search-last-entry :transient t)])
+#+end_src
+
   #+begin_src emacs-lisp
     (use-package elfeed
       :after org
@@ -1599,6 +1679,10 @@ Run on `enable-theme-functions', since enabling a theme resets them."
              ("q" . rb/elfeed-save-db-and-exit)
              ("@" . rb/elfeed-mark-for-later)
              ("B" . rb/elfeed-open-in-browser)
+             ("?" . rb/elfeed-menu)
+             ("e" . rb/elfeed-filter-emacs)
+             ("d" . rb/elfeed-filter-year)
+             ("m" . rb/elfeed-filter-music)
              :map elfeed-show-mode-map
              ("B" . rb/elfeed-open-in-browser))
       :hook (elfeed-show-mode . (lambda () (set-fill-column 80)))
@@ -1620,22 +1704,9 @@ Run on `enable-theme-functions', since enabling a theme resets them."
       (rb/elfeed-refresh-faces)
       (add-hook 'enable-theme-functions #'rb/elfeed-refresh-faces)
 
-      ;; Define some special keys for search
-      (define-key elfeed-search-mode-map (kbd "e")
-                  (lambda () (interactive)
-                    (elfeed-search-set-filter "@6-months-ago +unread +emacs -sx")))
-
-      (define-key elfeed-search-mode-map (kbd "c")
-                  (lambda () (interactive)
-                    (elfeed-search-set-filter "@6-months-ago +unread")))
-
-      (define-key elfeed-search-mode-map (kbd "d")
-                  (lambda () (interactive)
-                    (elfeed-search-set-filter "@12-months-ago +unread")))
-
-      (define-key elfeed-search-mode-map (kbd "m")
-                  (lambda () (interactive)
-                    (elfeed-search-set-filter "+music")))
+      ;; YouTube entries are hidden by default; `c' (clear filter) comes back
+      ;; to this, and `t' in the menu toggles them.
+      (setq-default elfeed-search-filter "@6-months-ago +unread -yt")
 
       ;; Rewrite moved URLs as entries enter the database
       (advice-add 'elfeed-db-add :filter-args #'rb/elfeed-db-add-rewrite)

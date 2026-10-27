@@ -2062,9 +2062,16 @@ itself, so the context only carries the text."
             ;; swaps them and mu4e redraws the main view with the new set.
             ;; Every context must set them: leaving one does not restore the
             ;; previous value.
-            (defun rb/mu4e-context-bookmarks (root)
-              "The usual bookmarks, restricted to the maildirs under ROOT."
-              (let ((scope (format "maildir:\"%s/*\"" root)))
+            (defun rb/mu4e-context-bookmarks (root &optional exclude)
+              "The usual bookmarks, restricted to the maildirs under ROOT.
+            Maildirs in EXCLUDE, relative to ROOT, are left out."
+              (let ((scope (mapconcat
+                            #'identity
+                            (cons (format "maildir:\"%s/*\"" root)
+                                  (mapcar (lambda (dir)
+                                            (format "NOT maildir:\"%s/%s\"" root dir))
+                                          exclude))
+                            " AND ")))
                 (mapcar (lambda (b)
                           (plist-put (copy-sequence b) :query
                                      (format "%s AND (%s)" scope (plist-get b :query))))
@@ -2088,7 +2095,8 @@ itself, so the context only carries the text."
                             (mu4e-sent-folder   . "/pardel/Sent Messages")
                             (mu4e-trash-folder  . "/pardel/Trash")
                             (mu4e-refile-folder . "/pardel/Inbox")
-                            (mu4e-bookmarks . ,(rb/mu4e-context-bookmarks "/pardel"))
+                            (mu4e-bookmarks . ,(rb/mu4e-context-bookmarks
+                                                "/pardel" '("Junk" "Trash" "Deleted Messages")))
                             (mu4e-maildir-shortcuts . (("/pardel/Inbox"         . ?i)
                                                        ("/pardel/Sent Messages" . ?s)
                                                        ("/pardel/Trash"         . ?t)))
@@ -2116,7 +2124,8 @@ itself, so the context only carries the text."
                             (mu4e-sent-folder   . "/gmail/[Gmail]/Sent Mail")
                             (mu4e-trash-folder  . "/gmail/[Gmail]/Trash")
                             (mu4e-refile-folder . "/gmail/[Gmail]/All Mail")
-                            (mu4e-bookmarks . ,(rb/mu4e-context-bookmarks "/gmail"))
+                            (mu4e-bookmarks . ,(rb/mu4e-context-bookmarks
+                                                "/gmail" '("[Gmail]/Spam" "[Gmail]/Trash")))
                             (mu4e-maildir-shortcuts . (("/gmail/Inbox"             . ?i)
                                                        ("/gmail/[Gmail]/Sent Mail" . ?s)
                                                        ("/gmail/[Gmail]/Trash"     . ?t)

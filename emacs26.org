@@ -3873,6 +3873,8 @@ See https://github.com/xenodium/chatgpt-shell
   ;; On a pr-review comment, C-c C-a a / f / r (or embark-act a / f / r)
   ;; asks the Claude instance in the PR's checkout to analyze it, fix it
   ;; (commit carrying the comment URL, then review/fix rounds), or reply.
+  ;; C-c C-a d has it draft a whole review into a local file, loaded as
+  ;; pr-review pending comments (l load, w save, s submit).
   (use-package pr-review-agent
     :load-path "~/.emacs.d/mylibs/"
     :after (pr-review claude-code))

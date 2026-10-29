@@ -22,6 +22,11 @@
 ;; timestamps, so a very fresh video may not have any yet.
 ;;
 ;; To download a whole channel: filter elfeed on it (s +yt =Name), C-x h, A.
+;; That only reaches what YouTube's Atom feed lists, the latest 15 videos;
+;; for the back catalogue, M-x yt-elfeed/download-channel runs yt-dlp on the
+;; channel's /videos tab, newest first, capped at
+;; `yt-elfeed/backlog-max-videos' (C-u N M-x … for another cap).  Same
+;; directory, names and .meta.json as `A', so the podcast feed picks them up.
 ;;
 ;; Automatic downloads: tag a feed line of elfeed.org with :autoaudio:
 ;;   *** [[https://www.youtube.com/feeds/videos.xml?…][Name]]   :autoaudio:
@@ -127,6 +132,11 @@ Gives SponsorBlock users time to submit the sponsor segments."
 (defcustom yt-elfeed/auto-skip-shorts t
   "When non-nil, automatic downloads ignore YouTube Shorts."
   :type 'boolean)
+
+(defcustom yt-elfeed/backlog-max-videos 50
+  "Default number of videos `yt-elfeed/download-channel' fetches.
+Passed to yt-dlp as --playlist-end, so the most recent ones."
+  :type 'integer)
 
 (defcustom yt-elfeed/auto-update-interval 3600
   "Seconds between background fetches of the `yt-elfeed/auto-tag' feeds.
@@ -378,6 +388,72 @@ Return nil if the feed was already there."
   (when (process-live-p yt-elfeed/--running)
     (kill-process yt-elfeed/--running))
   (message "yt-elfeed: queue cleared"))
+
+;;;; Back catalogue
+
+(defun yt-elfeed/--videos-url (url)
+  "The yt-dlp URL listing the uploads of channel/playlist/feed URL, newest first."
+  (let ((url (string-trim url)))
+    (cond
+     ((string-match "channel_id=\\(UC[[:alnum:]_-]+\\)" url)
+      (format "https://www.youtube.com/channel/%s/videos" (match-string 1 url)))
+     ((string-match "\\(?:playlist_id\\|list\\)=\\([[:alnum:]_-]+\\)" url)
+      (format "https://www.youtube.com/playlist?list=%s" (match-string 1 url)))
+     ;; /@handle, /channel/UC…, /c/…, /user/… — the bare channel page mixes
+     ;; tabs (Shorts, live); /videos is the uploads only.
+     ((string-match "\\`\\(https?://[^/]*youtube\\.com/\\(?:@[^/?]+\\|channel/[^/?]+\\|c/[^/?]+\\|user/[^/?]+\\)\\)" url)
+      (concat (match-string 1 url) "/videos"))
+     (t (user-error "yt-elfeed: not a channel or playlist URL: %s" url)))))
+
+;;;###autoload
+(defun yt-elfeed/download-channel (url max)
+  "Download as mp3 the MAX most recent videos of the channel or playlist at URL.
+URL may also be a feed URL from elfeed.org.  MAX defaults to
+`yt-elfeed/backlog-max-videos'; a numeric prefix argument overrides it.
+Videos already in `yt-elfeed/download-archive' are skipped, so running it
+again only fills the gaps."
+  (interactive
+   (let ((def (yt-elfeed/--youtube-url-default)))
+     (list (read-string (if def (format "Channel URL (%s): " def) "Channel URL: ")
+                        nil nil def)
+           (if current-prefix-arg
+               (prefix-numeric-value current-prefix-arg)
+             yt-elfeed/backlog-max-videos))))
+  (when-let ((missing (yt-elfeed/--tools-missing)))
+    (user-error "yt-elfeed: %s not on exec-path (add to ~/nix-config, home/modules/emacs.nix)"
+                (string-join missing ", ")))
+  ;; One yt-dlp at a time: the download archive is not safe to share.
+  (when (process-live-p yt-elfeed/--running)
+    (user-error "yt-elfeed: a download is running; retry when it is done (or M-x yt-elfeed/cancel)"))
+  (let ((target (yt-elfeed/--videos-url url)))
+    (make-directory yt-elfeed/audio-directory t)
+    (yt-elfeed/--log "\n▶ back catalogue, up to %d: %s" max target)
+    (setq yt-elfeed/--running
+          (make-process
+           :name "yt-elfeed-channel"
+           :buffer (get-buffer-create yt-elfeed/buffer)
+           ;; --no-playlist suits single entries, not a channel listing.
+           :command (append (list "yt-dlp" "--playlist-end" (number-to-string max))
+                            (remove "--no-playlist" (yt-elfeed/--args target)))
+           :sentinel
+           (lambda (proc _event)
+             (unless (process-live-p proc)
+               ;; yt-dlp keeps going past a failed video (members-only,
+               ;; removed) but exits non-zero: publish what did arrive.
+               (if (zerop (process-exit-status proc))
+                   (yt-elfeed/--log "✔ back catalogue done")
+                 (yt-elfeed/--log "✘ yt-dlp exited %d (some videos failed?)"
+                                  (process-exit-status proc)))
+               (message "yt-elfeed: back catalogue of %s finished — see %s"
+                        target yt-elfeed/buffer)
+               (setq yt-elfeed/--running nil)
+               ;; Entries queued meanwhile waited on this process.
+               (if yt-elfeed/--queue
+                   (yt-elfeed/--next)
+                 (when yt-elfeed/podcast-target
+                   (yt-elfeed/podcast-publish)))))))
+    (message "yt-elfeed: fetching up to %d videos of %s → %s"
+             max target yt-elfeed/audio-directory)))
 
 ;;;; Podcast feeds
 

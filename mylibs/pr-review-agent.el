@@ -17,6 +17,9 @@
 ;;                         pick another commit or none.
 ;;
 ;; The same three are on `embark-act' (a / f / r) when point is on a comment.
+;; The draft commands below (d / l / w / s) are on `embark-act' everywhere in
+;; a pr-review buffer: in the comment actions, and on a `pr-review-pr'
+;; target (the PR's URL) wherever point is not on a comment.
 ;;
 ;; Draft reviews, kept off the forge until submitted.  A draft is a JSON
 ;; file under `pr-review-agent-draft-directory' (HOST/OWNER/REPO/N.json):
@@ -583,6 +586,26 @@ attribution. Tell me when the file is written and how many comments it has.")))
   "Embark action: `pr-review-agent-respond' on COMMENT, default commit."
   (pr-review-agent-respond comment))
 
+;; The draft commands act on the buffer's PR, whatever the target.  Run
+;; through `call-interactively' from a plain function: as commands, embark
+;; would type the target into their prompts (the submit verdict).
+
+(defun pr-review-agent-embark-draft (_target)
+  "Embark action: `pr-review-agent-draft-review'."
+  (call-interactively #'pr-review-agent-draft-review))
+
+(defun pr-review-agent-embark-load-draft (_target)
+  "Embark action: `pr-review-agent-load-draft'."
+  (call-interactively #'pr-review-agent-load-draft))
+
+(defun pr-review-agent-embark-save-draft (_target)
+  "Embark action: `pr-review-agent-save-draft'."
+  (call-interactively #'pr-review-agent-save-draft))
+
+(defun pr-review-agent-embark-submit-draft (_target)
+  "Embark action: `pr-review-agent-submit-draft'."
+  (call-interactively #'pr-review-agent-submit-draft))
+
 ;;;; Keys
 
 (defun pr-review-agent--embark-target ()
@@ -592,6 +615,13 @@ attribution. Tell me when the file is written and how many comments it has.")))
       ;; Section bounds are markers or integers depending on how magit
       ;; inserted them; embark wants integers.
       `(pr-review-comment ,c ,(+ 0 (oref s start)) . ,(+ 0 (oref s end))))))
+
+(defun pr-review-agent--embark-pr-target ()
+  "The PR of the pr-review buffer, as an embark target (its URL)."
+  (when-let* (((derived-mode-p 'pr-review-mode))
+              (url (or (alist-get 'url pr-review--pr-info)
+                       (alist-get 'webUrl pr-review--pr-info))))
+    (list 'pr-review-pr url)))
 
 (defvar-keymap pr-review-agent-map
   :doc "Agent requests on the pr-review comment at point."
@@ -610,15 +640,35 @@ attribution. Tell me when the file is written and how many comments it has.")))
               #'pr-review-agent--archive-draft))
 
 (with-eval-after-load 'embark
-  (defvar-keymap pr-review-agent-embark-map
-    :doc "Embark actions on a pr-review comment."
+  (defvar-keymap pr-review-agent-embark-pr-map
+    :doc "Embark actions on the PR of a pr-review buffer."
     :parent embark-general-map
+    "d" #'pr-review-agent-embark-draft
+    "l" #'pr-review-agent-embark-load-draft
+    "w" #'pr-review-agent-embark-save-draft
+    "s" #'pr-review-agent-embark-submit-draft)
+
+  (defvar-keymap pr-review-agent-embark-map
+    :doc "Embark actions on a pr-review comment (and on its PR)."
+    :parent pr-review-agent-embark-pr-map
     "a" #'pr-review-agent-embark-analyze
     "f" #'pr-review-agent-embark-fix
     "r" #'pr-review-agent-embark-respond)
 
-  (add-to-list 'embark-target-finders #'pr-review-agent--embark-target)
-  (add-to-list 'embark-keymap-alist '(pr-review-comment . pr-review-agent-embark-map)))
+  ;; After embark's specific finders (region, URL, file…), before its
+  ;; generic identifier/word ones: otherwise the word at point would come
+  ;; first anywhere in a pr-review buffer, or a comment would beat the
+  ;; active region.
+  (dolist (finder '(pr-review-agent--embark-target pr-review-agent--embark-pr-target))
+    (unless (memq finder embark-target-finders)
+      (let ((tail (memq 'embark-target-identifier-at-point embark-target-finders)))
+        (if (null tail)
+            (add-to-list 'embark-target-finders finder t)
+          ;; Insert in place, before TAIL's head.
+          (setcdr tail (cons (car tail) (cdr tail)))
+          (setcar tail finder)))))
+  (add-to-list 'embark-keymap-alist '(pr-review-comment . pr-review-agent-embark-map))
+  (add-to-list 'embark-keymap-alist '(pr-review-pr . pr-review-agent-embark-pr-map)))
 
 (provide 'pr-review-agent)
 ;;; pr-review-agent.el ends here

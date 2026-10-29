@@ -3869,6 +3869,13 @@ See https://github.com/xenodium/chatgpt-shell
   (use-package claude-code-multi
     :load-path "~/.emacs.d/mylibs/"
     :after claude-code)
+
+  ;; On a pr-review comment, C-c C-a a / f / r (or embark-act a / f / r)
+  ;; asks the Claude instance in the PR's checkout to analyze it, fix it
+  ;; (commit carrying the comment URL, then review/fix rounds), or reply.
+  (use-package pr-review-agent
+    :load-path "~/.emacs.d/mylibs/"
+    :after (pr-review claude-code))
 #+end_src
 
 

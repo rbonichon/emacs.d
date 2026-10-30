@@ -328,9 +328,17 @@ Return nil if the feed was already there."
     (goto-char (point-max))
     (insert (apply #'format fmt args) "\n")))
 
+(defvar yt-elfeed/--tools-found nil
+  "Non-nil once yt-dlp and ffmpeg were found on `exec-path'.")
+
 (defun yt-elfeed/--tools-missing ()
-  "Names of the required executables absent from `exec-path'."
-  (seq-remove #'executable-find '("yt-dlp" "ffmpeg")))
+  "Names of the required executables absent from `exec-path'.
+Searched on first use only, until both are found: a missing tool is
+looked up again next time, so installing it needs no reload."
+  (unless yt-elfeed/--tools-found
+    (let ((missing (seq-remove #'executable-find '("yt-dlp" "ffmpeg"))))
+      (setq yt-elfeed/--tools-found (null missing))
+      missing)))
 
 (defun yt-elfeed/--next ()
   "Start the next queued download, if idle."

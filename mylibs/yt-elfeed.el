@@ -185,9 +185,9 @@ consent.youtube.com (the RSS <link> is missing from that page)."
 
 (defun yt-elfeed/--channel-id-via-yt-dlp (url)
   "Ask yt-dlp for the channel id of URL, or nil."
-  (when (executable-find "yt-dlp")
+  (when-let ((yt-dlp (yt-elfeed/--program "yt-dlp")))
     (with-temp-buffer
-      (when (zerop (call-process "yt-dlp" nil '(t nil) nil
+      (when (zerop (call-process yt-dlp nil '(t nil) nil
                                  "--skip-download" "--playlist-items" "1"
                                  "--print" "channel_id" url))
         (let ((id (string-trim (buffer-string))))
@@ -328,58 +328,91 @@ Return nil if the feed was already there."
     (goto-char (point-max))
     (insert (apply #'format fmt args) "\n")))
 
-(defvar yt-elfeed/--tools-found nil
-  "Non-nil once yt-dlp and ffmpeg were found on `exec-path'.")
+(defvar yt-elfeed/--programs nil
+  "Alist (NAME . ABSOLUTE-PATH) of the executables found so far.")
 
-(defun yt-elfeed/--tools-missing ()
-  "Names of the required executables absent from `exec-path'.
-Searched on first use only, until both are found: a missing tool is
-looked up again next time, so installing it needs no reload."
-  (unless yt-elfeed/--tools-found
-    (let ((missing (seq-remove #'executable-find '("yt-dlp" "ffmpeg"))))
-      (setq yt-elfeed/--tools-found (null missing))
-      missing)))
+(defun yt-elfeed/--program (name)
+  "Absolute path of executable NAME, or nil.
+Searched when first needed, then remembered: processes get the absolute
+path, so a buffer-local `exec-path' (envrc) in whatever buffer a timer
+runs in cannot lose it.  A miss is not remembered, so installing the
+tool needs no reload."
+  (or (alist-get name yt-elfeed/--programs nil nil #'equal)
+      (when-let ((path (or (executable-find name)
+                           ;; The global value, in case this buffer's
+                           ;; envrc `exec-path' shadows it.
+                           (let ((exec-path (default-value 'exec-path)))
+                             (executable-find name)))))
+        (setf (alist-get name yt-elfeed/--programs nil nil #'equal) path))))
+
+(defun yt-elfeed/--yt-dlp (&rest args)
+  "Command line running yt-dlp with ARGS, pointed at ffmpeg.
+Signal a `user-error' when yt-dlp or ffmpeg cannot be found."
+  (let* ((yt-dlp (yt-elfeed/--program "yt-dlp"))
+         (ffmpeg (yt-elfeed/--program "ffmpeg"))
+         (missing (append (unless yt-dlp '("yt-dlp")) (unless ffmpeg '("ffmpeg")))))
+    (when missing
+      (user-error "yt-elfeed: %s not on exec-path (add to ~/nix-config, home/modules/emacs.nix)"
+                  (string-join missing ", ")))
+    (append (list yt-dlp "--ffmpeg-location" ffmpeg) args)))
 
 (defun yt-elfeed/--next ()
   "Start the next queued download, if idle."
   (when (and yt-elfeed/--queue (not (process-live-p yt-elfeed/--running)))
-    (let* ((entry (pop yt-elfeed/--queue))
-           (url (elfeed-entry-link entry)))
-      (make-directory yt-elfeed/audio-directory t)
-      (yt-elfeed/--log "\n▶ %s\n  %s" (elfeed-entry-title entry) url)
-      (setq yt-elfeed/--running
-            (make-process
-             :name "yt-elfeed"
-             :buffer (get-buffer-create yt-elfeed/buffer)
-             :command (cons "yt-dlp" (yt-elfeed/--args url))
-             :sentinel
-             (lambda (proc _event)
-               (unless (process-live-p proc)
-                 (if (zerop (process-exit-status proc))
-                     (progn
-                       (elfeed-tag entry 'mp3)
-                       (elfeed-untag entry 'unread)
-                       (ignore-errors (elfeed-search-update-entry entry))
-                       (yt-elfeed/--log "✔ done")
-                       (message "yt-elfeed: mp3 ready — %s (%d queued)"
-                                (elfeed-entry-title entry)
-                                (length yt-elfeed/--queue)))
-                   (yt-elfeed/--log "✘ yt-dlp exited %d" (process-exit-status proc))
-                   (message "yt-elfeed: FAILED %s — see %s"
-                            (elfeed-entry-title entry) yt-elfeed/buffer))
-                 (setq yt-elfeed/--running nil)
-                 (if yt-elfeed/--queue
-                     (yt-elfeed/--next)
-                   (when yt-elfeed/podcast-target
-                     (yt-elfeed/podcast-publish))))))))))
+    (let* ((entry (car yt-elfeed/--queue))
+           (url (elfeed-entry-link entry))
+           (command
+            (condition-case err (apply #'yt-elfeed/--yt-dlp (yt-elfeed/--args url))
+              (user-error
+               ;; Runs from timers and sentinels: report, don't signal.
+               ;; Park the queue as `audio-pending' for
+               ;; `yt-elfeed/process-pending' to retry once installed.
+               (dolist (e yt-elfeed/--queue) (elfeed-tag e 'audio-pending))
+               (yt-elfeed/--log "✘ %s — %d entr%s left audio-pending"
+                                (error-message-string err)
+                                (length yt-elfeed/--queue)
+                                (if (cdr yt-elfeed/--queue) "ies" "y"))
+               (setq yt-elfeed/--queue nil)
+               (message "%s" (error-message-string err))
+               nil))))
+      (when command
+        (pop yt-elfeed/--queue)
+        (yt-elfeed/--start entry url command)))))
+
+(defun yt-elfeed/--start (entry url command)
+  "Run COMMAND, the yt-dlp download of ENTRY at URL."
+  (make-directory yt-elfeed/audio-directory t)
+  (yt-elfeed/--log "\n▶ %s\n  %s" (elfeed-entry-title entry) url)
+  (setq yt-elfeed/--running
+        (make-process
+         :name "yt-elfeed"
+         :buffer (get-buffer-create yt-elfeed/buffer)
+         :command command
+         :sentinel
+         (lambda (proc _event)
+           (unless (process-live-p proc)
+             (if (zerop (process-exit-status proc))
+                 (progn
+                   (elfeed-tag entry 'mp3)
+                   (elfeed-untag entry 'unread)
+                   (ignore-errors (elfeed-search-update-entry entry))
+                   (yt-elfeed/--log "✔ done")
+                   (message "yt-elfeed: mp3 ready — %s (%d queued)"
+                            (elfeed-entry-title entry)
+                            (length yt-elfeed/--queue)))
+               (yt-elfeed/--log "✘ yt-dlp exited %d" (process-exit-status proc))
+               (message "yt-elfeed: FAILED %s — see %s"
+                        (elfeed-entry-title entry) yt-elfeed/buffer))
+             (setq yt-elfeed/--running nil)
+             (if yt-elfeed/--queue
+                 (yt-elfeed/--next)
+               (when yt-elfeed/podcast-target
+                 (yt-elfeed/podcast-publish))))))))
 
 ;;;###autoload
 (defun yt-elfeed/download-audio ()
   "Download as mp3 the YouTube entry at point, or every entry in the region."
   (interactive)
-  (when-let ((missing (yt-elfeed/--tools-missing)))
-    (user-error "yt-elfeed: %s not on exec-path (add to ~/nix-config, home/modules/emacs.nix)"
-                (string-join missing ", ")))
   (let* ((entries (cond ((derived-mode-p 'elfeed-show-mode) (list elfeed-show-entry))
                         ((derived-mode-p 'elfeed-search-mode) (elfeed-search-selected))
                         (t (user-error "yt-elfeed: not in an elfeed buffer"))))
@@ -427,22 +460,21 @@ again only fills the gaps."
            (if current-prefix-arg
                (prefix-numeric-value current-prefix-arg)
              yt-elfeed/backlog-max-videos))))
-  (when-let ((missing (yt-elfeed/--tools-missing)))
-    (user-error "yt-elfeed: %s not on exec-path (add to ~/nix-config, home/modules/emacs.nix)"
-                (string-join missing ", ")))
   ;; One yt-dlp at a time: the download archive is not safe to share.
   (when (process-live-p yt-elfeed/--running)
     (user-error "yt-elfeed: a download is running; retry when it is done (or M-x yt-elfeed/cancel)"))
-  (let ((target (yt-elfeed/--videos-url url)))
+  (let* ((target (yt-elfeed/--videos-url url))
+         ;; --no-playlist suits single entries, not a channel listing.
+         (command (apply #'yt-elfeed/--yt-dlp
+                         "--playlist-end" (number-to-string max)
+                         (remove "--no-playlist" (yt-elfeed/--args target)))))
     (make-directory yt-elfeed/audio-directory t)
     (yt-elfeed/--log "\n▶ back catalogue, up to %d: %s" max target)
     (setq yt-elfeed/--running
           (make-process
            :name "yt-elfeed-channel"
            :buffer (get-buffer-create yt-elfeed/buffer)
-           ;; --no-playlist suits single entries, not a channel listing.
-           :command (append (list "yt-dlp" "--playlist-end" (number-to-string max))
-                            (remove "--no-playlist" (yt-elfeed/--args target)))
+           :command command
            :sentinel
            (lambda (proc _event)
              (unless (process-live-p proc)
@@ -644,14 +676,11 @@ again only fills the gaps."
 
 (defun yt-elfeed/--enqueue (entry)
   "Queue ENTRY for download, clearing its `audio-pending' tag."
-  (if-let ((missing (yt-elfeed/--tools-missing)))
-      (yt-elfeed/--log "✘ skipped %s: %s missing"
-                       (elfeed-entry-title entry) (string-join missing ", "))
-    (elfeed-untag entry 'audio-pending)
-    (setq yt-elfeed/--queue (append yt-elfeed/--queue (list entry)))
-    (yt-elfeed/--log "⏳ auto-queued %s" (elfeed-entry-title entry))
-    ;; Out of `elfeed-db-add': start the process once the insertion is done.
-    (run-at-time 0 nil #'yt-elfeed/--next)))
+  (elfeed-untag entry 'audio-pending)
+  (setq yt-elfeed/--queue (append yt-elfeed/--queue (list entry)))
+  (yt-elfeed/--log "⏳ auto-queued %s" (elfeed-entry-title entry))
+  ;; Out of `elfeed-db-add': start the process once the insertion is done.
+  (run-at-time 0 nil #'yt-elfeed/--next))
 
 (defun yt-elfeed/--on-new-entry (entry)
   "`elfeed-new-entry-hook' function: queue ENTRY if its feed is :autoaudio:.

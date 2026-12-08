@@ -2393,6 +2393,20 @@ itself, so the context only carries the text."
     :commands (eat))
 #+end_src
 
+* Ghostel
+
+Terminal backed by libghostty-vt.  The native module ships in the nixpkgs
+package (built with zig), so never let ghostel download or compile its own:
+a missing module means the Nix build is broken, not something to patch up
+from inside Emacs.
+
+#+begin_src emacs-lisp
+  (use-package ghostel
+    :commands (ghostel ghostel-project)
+    :custom
+    (ghostel-module-auto-install nil))
+#+end_src
+
 * Project terminals
 
 Project-scoped =vterm= and =eat=, mirroring =projectile-run-vterm= /

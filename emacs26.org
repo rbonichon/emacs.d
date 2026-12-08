@@ -728,6 +728,27 @@ for myself.
   #+RESULTS:
   : t
 
+** Attaching files to mail
+
+   ~gnus-dired-mode~ in every dired buffer: =C-c RET C-a= attaches the marked
+   files to a mail being written, or starts one.  Two defaults stand in the
+   way with mu4e.  ~gnus-dired-mail-mode~ is ~gnus-user-agent~, which would
+   start Gnus to write the new mail.  And once it is ~mu4e-user-agent~,
+   ~gnus-dired-mail-buffers~ only looks for =mail-mode= buffers and misses the
+   mu4e drafts.  ~message-buffers~ returns exactly the unsent
+   =message-mode= buffers, mu4e's included, so it replaces that lookup (the
+   mu4e manual's recipe, as an advice rather than a redefinition).
+
+   #+begin_src emacs-lisp
+     (use-package gnus-dired
+       :ensure nil
+       :hook (dired-mode . turn-on-gnus-dired-mode)
+       :config
+       (require 'message)
+       (setq gnus-dired-mail-mode 'mu4e-user-agent)
+       (advice-add 'gnus-dired-mail-buffers :override #'message-buffers))
+   #+end_src
+
 ** Filing documents by recipe
 
    [[file:mylibs/rb-filing.el][rb-filing]] moves a file where its name says it belongs: =TVA_07-2026_loopless.pdf=

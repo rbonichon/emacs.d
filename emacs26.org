@@ -2395,17 +2395,6 @@ itself, so the context only carries the text."
     :config (add-to-list 'tramp-remote-path 'tramp-own-remote-path))
 #+end_src
 
-* Vterm
-
-#+begin_src emacs-lisp
-  (use-package vterm
-    :config
-    (setq vterm-max-scrollback 5000000))
-#+end_src
-
-#+RESULTS:
-: t
-
 * Eat
 
 #+begin_src emacs-lisp
@@ -2430,14 +2419,16 @@ from inside Emacs.
 
 * Project terminals
 
-Project-scoped =vterm= and =eat=, mirroring =projectile-run-vterm= /
-=projectile-run-eat= but anchored on built-in =project.el=.  Each command
-reuses the project's terminal buffer (named =*vterm PROJECT*= / =*eat
-PROJECT*=), or starts a fresh one with a prefix argument.  Bound under the
-=project-prefix-map= (=C-x p t= / =C-x p T=) and added to the project switch
-menu.  =C-x p C= starts (or reuses) a Claude Code instance for the project
-(upstream's =*claude:ROOT:INSTANCE*= buffers), so each project keeps its own
-context.
+Project-scoped =ghostel= and =eat=, anchored on built-in =project.el=.  Each
+command reuses the project's terminal, or starts a fresh one with a prefix
+argument.  Ghostel's own =ghostel-project= does this already: it finds the
+project's terminal by the identity ghostel records at creation, so it keeps
+working after ghostel renames the buffer from the terminal title (which would
+defeat a lookup by buffer name).  =eat= goes through =rb/project-eat= (buffer
+=*eat PROJECT*=).  Bound under the =project-prefix-map= (=C-x p t= / =C-x p T=)
+and added to the project switch menu.  =C-x p C= starts (or reuses) a Claude
+Code instance for the project (upstream's =*claude:ROOT:INSTANCE*= buffers), so
+each project keeps its own context.
 
 The switch menu also gets a =Magit= entry, and =magit-project-status= replaces
 =project-vc-dir= on =C-x p v= (plain =vc-dir= moves to =C-x p V=).
@@ -2463,12 +2454,6 @@ The switch menu also gets a =Magit= entry, and =magit-project-status= replaces
           (let ((default-directory root))
             (funcall starter))
           (rename-buffer bufname arg)))))
-
-  (defun rb/project-vterm (&optional arg)
-    "Open (or switch to) a vterm rooted at the current project.
-  With prefix ARG, always start a new vterm."
-    (interactive "P")
-    (rb--project-run-terminal "vterm" #'vterm arg))
 
   (defun rb/project-eat (&optional arg)
     "Open (or switch to) an eat terminal rooted at the current project.
@@ -2502,7 +2487,7 @@ The switch menu also gets a =Magit= entry, and =magit-project-status= replaces
   (declare-function magit-project-status "magit-extras")
 
   (with-eval-after-load 'project
-    (define-key project-prefix-map "t" #'rb/project-vterm)
+    (define-key project-prefix-map "t" #'ghostel-project)
     (define-key project-prefix-map "T" #'rb/project-eat)
     (define-key project-prefix-map "C" #'rb/project-claude)
     ;; Magit takes over the `vc-dir' slot (`C-x p v' and "v" in the switch
@@ -2514,7 +2499,7 @@ The switch menu also gets a =Magit= entry, and =magit-project-status= replaces
     (when (listp project-switch-commands)
       (setf (alist-get 'project-vc-dir project-switch-commands nil t) nil)
       (add-to-list 'project-switch-commands '(magit-project-status "Magit") t)
-      (add-to-list 'project-switch-commands '(rb/project-vterm "Vterm") t)
+      (add-to-list 'project-switch-commands '(ghostel-project "Ghostel") t)
       (add-to-list 'project-switch-commands '(rb/project-eat "Eat") t)
       (add-to-list 'project-switch-commands '(rb/project-claude "Claude") t)))
 #+end_src
@@ -3231,7 +3216,7 @@ hook was also on a misspelt =nix-ts-qmode-hook= and never ran.)
                flymake-diagnostics-buffer-mode
                flycheck-error-list-mode
                eat-mode
-               vterm-mode
+               ghostel-mode
                eshell-mode)
              popper-window-height 0.33)
        :config

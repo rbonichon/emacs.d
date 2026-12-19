@@ -20,6 +20,12 @@
 !mylibs/*.el
 !mylibs/.gitignore
 
+# Yasnippet templates written here, one mode at a time; the other folders
+# of snippets/ stay ignored. Same re-include dance as mylibs/.
+!snippets/
+!snippets/nael-mode/
+!snippets/nael-mode/*
+
 # --- never track, even if the rules above are relaxed later ---
 # (redundant with `*`, kept as an explicit guard)
 backups/

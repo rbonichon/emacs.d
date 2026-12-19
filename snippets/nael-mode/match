@@ -1,0 +1,6 @@
+# key: match
+# name: match
+# --
+match ${1:x} with
+| ${2:pattern} => ${3:_}
+| $0

@@ -1,0 +1,6 @@
+# key: calc
+# name: calc block
+# --
+calc ${1:a}
+    _ = ${2:b} := by ${3:rfl}
+    _ = ${4:c} := by $0

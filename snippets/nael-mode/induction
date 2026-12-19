@@ -1,0 +1,6 @@
+# key: induct
+# name: induction tactic
+# --
+induction ${1:n} with
+| zero => ${2:simp}
+| succ ${3:k} ih => $0

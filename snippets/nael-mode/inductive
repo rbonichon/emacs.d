@@ -1,0 +1,7 @@
+# key: ind
+# name: inductive
+# --
+inductive ${1:Name} where
+  | ${2:ctor} : $1
+  $0
+deriving Repr

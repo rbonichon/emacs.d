@@ -1,0 +1,7 @@
+# key: struct
+# name: structure
+# --
+structure ${1:Name} where
+  ${2:field} : ${3:Type}
+  $0
+deriving Repr

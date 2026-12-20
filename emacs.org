@@ -3275,6 +3275,8 @@ Autoformatter for elisp code
 * Nix
 #+begin_src emacs-lisp
   (use-package nix-ts-mode :defer t :mode "\\.nix\\'")
+  ;; eglot itself: ~/nix-config/home/modules/emacs/features/eglot.
+  (add-hook 'nix-ts-mode-hook #'eglot-ensure)
 
   (use-package nix-buffer)
 
@@ -4268,6 +4270,8 @@ Retrieve data trough ~curl~
    (setq
     rustic-lsp-client 'eglot
     rustic-format-on-save t))
+  ;; eglot itself: ~/nix-config/home/modules/emacs/features/eglot.
+  (add-hook 'rustic-mode-hook #'eglot-ensure)
 #+end_src
 
 * Lean
@@ -4423,14 +4427,9 @@ See https://github.com/xenodium/chatgpt-shell
 
 * Eglot
 
-#+begin_src emacs-lisp
-  (use-package
-   eglot
-   :ensure t
-   :hook
-   ((rustic-mode . eglot-ensure) (nix-ts-mode . eglot-ensure))
-   :custom (eglot-autoshutdown t))
-#+end_src
+Moved to ~/nix-config/home/modules/emacs/features/eglot. Languages turn
+it on themselves: Rust and Nix below their own headings, Lean in its
+feature.
 
 * Gnuplot
 

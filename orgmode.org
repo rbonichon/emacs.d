@@ -1126,6 +1126,23 @@ From https://github.com/munen/emacs.d/
 
 #+end_src
 
+** PDF links to a page
+
+Open =[[file:doc.pdf::5]]= at page 5 in pdf-tools instead of treating
+5 as a line number.
+
+#+begin_src emacs-lisp
+  (defun rb/org-open-pdf-at-page (file link)
+    "Open FILE and go to the page given after :: in LINK."
+    (let ((page (string-to-number (match-string 1 link))))
+      (find-file file)
+      (when (fboundp 'pdf-view-goto-page)
+        (pdf-view-goto-page page))))
+
+  (add-to-list 'org-file-apps
+               '("\\.pdf::\\([0-9]+\\)\\'" . rb/org-open-pdf-at-page))
+#+end_src
+
 
 
 

@@ -3892,8 +3892,9 @@ window) or turns it back on, per buffer.
 
 ** Lean in org-babel
 
-#+begin_src lean blocks run through `lean' on a temporary file: #eval,
-#check and #print show as results, errors with their line:column.
+Lean source blocks (=#+begin_src lean=) run through `lean' on a temporary
+file: =#eval=, =#check= and =#print= show as results, errors with their
+line:column.
 Plain Lean only: no Lake project, so no Mathlib imports.
 
 #+begin_src emacs-lisp

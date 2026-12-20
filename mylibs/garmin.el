@@ -84,7 +84,8 @@ One of the Claude Code aliases (e.g. \"opus\", \"sonnet\")."
   :type 'string
   :group 'garmin)
 
-(defcustom garmin-analyze-directory (expand-file-name "~/documents/org/")
+(defcustom garmin-analyze-directory
+  (expand-file-name "~/documents/org/")
   "Working directory for the headless Claude run in `garmin-list-analyze'.
 Chosen so `--permission-mode acceptEdits' auto-approves edits to the
 per-run and weekly-journal files, which both live under this tree."
@@ -130,8 +131,18 @@ Kept outside GarminDB's managed tree so it survives a re-sync."
   :group 'garmin)
 
 (defcustom garmin-session-type-labels
-  '("EF" "EF active" "Récup" "Seuil" "Tempo" "Marathon"
-    "VO2max" "Interval" "Vitesse" "Côtes" "Longue" "Compét")
+  '("EF"
+    "EF active"
+    "Récup"
+    "Seuil"
+    "Tempo"
+    "Marathon"
+    "VO2max"
+    "Interval"
+    "Vitesse"
+    "Côtes"
+    "Longue"
+    "Compét")
   "Completion candidates offered by `garmin-list-edit-type'.
 Free-form input is still accepted; this list is a convenience only."
   :type '(repeat string)
@@ -155,7 +166,8 @@ Free-form input is still accepted; this list is a convenience only."
   (when (file-readable-p file)
     (with-temp-buffer
       (insert-file-contents file)
-      (ignore-errors (read (current-buffer))))))
+      (ignore-errors
+        (read (current-buffer))))))
 
 (defun garmin-list--write-eld (file form)
   "Persist FORM to FILE as a single readable Lisp expression."
@@ -200,7 +212,8 @@ The org filename is derived from the GMT start time, matching
 (defun garmin-list--run-file (record)
   "Return the per-run org path for RECORD, whether or not it exists."
   (when-let* ((slug (garmin-list--slug (plist-get record :gmt))))
-    (expand-file-name (concat slug "-run.org") garmin-runs-directory)))
+    (expand-file-name (concat slug "-run.org")
+                      garmin-runs-directory)))
 
 (defun garmin-list--week-file (record)
   "Return the weekly running-journal file covering RECORD's date, or nil."
@@ -208,9 +221,11 @@ The org filename is derived from the GMT start time, matching
               (dir (expand-file-name garmin-week-journal-directory))
               ((file-directory-p dir)))
     (let* ((time (date-to-time local))
-           (rx (format "running_journal_%s_w0*%d\\.org\\'"
-                       (format-time-string "%G" time)
-                       (string-to-number (format-time-string "%V" time)))))
+           (rx
+            (format "running_journal_%s_w0*%d\\.org\\'"
+                    (format-time-string "%G" time)
+                    (string-to-number
+                     (format-time-string "%V" time)))))
       (car (directory-files dir t rx)))))
 
 (defconst garmin-list--type-name-rules
@@ -219,9 +234,13 @@ The org filename is derived from the GMT start time, matching
     ("marathon" . "Marathon")
     ("repos actif\\|recovery\\|récup\\|recup" . "Récup")
     ("endurance fondamentale\\|\\bEF\\b\\|\\bbase\\b" . "EF")
-    ("vo2\\|anaerobic\\|anaéro\\|anaero\\|sprint\\|\\bspeed\\b\\|vitesse" . "VO2max")
+    ("vo2\\|anaerobic\\|anaéro\\|anaero\\|sprint\\|\\bspeed\\b\\|vitesse"
+     .
+     "VO2max")
     ("côtes\\|\\bcotes\\|\\bhill" . "Côtes")
-    ("[0-9]+ *x *[0-9]+\\|\\bI[0-9]+x\\|\\bR *[0-9]+\\|fractionn\\|\\binterval\\|négative split\\|negative split\\|\\bpiste" . "Interval"))
+    ("[0-9]+ *x *[0-9]+\\|\\bI[0-9]+x\\|\\bR *[0-9]+\\|fractionn\\|\\binterval\\|négative split\\|negative split\\|\\bpiste"
+     .
+     "Interval"))
   "Ordered (REGEXP . LABEL) rules matched case-insensitively on the activity name.
 The first matching regexp wins, so more specific intents come first.")
 
@@ -241,9 +260,18 @@ Matches the Garmin activity name against `garmin-list--type-name-rules',
 falling back to Garmin's `trainingEffectLabel'.  Ignores any override."
   (let ((name (or (plist-get record :garmin-title) ""))
         (case-fold-search t))
-    (or (cl-loop for (re . label) in garmin-list--type-name-rules
-                 when (string-match-p re name) return label)
-        (cdr (assoc (plist-get record :te-label) garmin-list--te-label-map)))))
+    (or (cl-loop
+         for
+         (re . label)
+         in
+         garmin-list--type-name-rules
+         when
+         (string-match-p re name)
+         return
+         label)
+        (cdr
+         (assoc
+          (plist-get record :te-label) garmin-list--te-label-map)))))
 
 (defun garmin-list--scan ()
   "Scan `garmin-activities-directory' into a list of activity records.
@@ -255,34 +283,43 @@ and :marker."
         (types (garmin-list--load-session-types))
         (markers (garmin-list--load-markers))
         records)
-    (dolist (json (directory-files dir t "\\`activity_[0-9]+\\.json\\'")
-                  (nreverse records))
-      (when-let*
-          ((id (and (string-match "activity_\\([0-9]+\\)\\.json\\'" json)
-                    (match-string 1 json)))
-           (fit (expand-file-name (format "%s_ACTIVITY.fit" id) dir))
-           ((file-exists-p fit)))
+    (dolist (json
+             (directory-files dir
+                              t
+                              "\\`activity_[0-9]+\\.json\\'")
+             (nreverse records))
+      (when-let* ((id
+                   (and (string-match
+                         "activity_\\([0-9]+\\)\\.json\\'" json)
+                        (match-string 1 json)))
+                  (fit
+                   (expand-file-name (format "%s_ACTIVITY.fit" id)
+                                     dir))
+                  ((file-exists-p fit)))
         (ignore-errors
-          (let* ((data (let ((json-object-type 'alist)
-                             (json-array-type 'list)
-                             (json-key-type 'symbol))
-                         (json-read-file json)))
+          (let* ((data
+                  (let ((json-object-type 'alist)
+                        (json-array-type 'list)
+                        (json-key-type 'symbol))
+                    (json-read-file json)))
                  (local (alist-get 'startTimeLocal data)))
             (when (and (stringp local) (>= (length local) 10))
-              (push (list :id fit
-                          :aid id
-                          :gmt (alist-get 'startTimeGMT data)
-                          :local local
-                          :date (substring local 0 10)
-                          :day (substring local 8 10)
-                          :year (string-to-number (substring local 0 4))
-                          :month (string-to-number (substring local 5 7))
-                          :garmin-title (alist-get 'activityName data)
-                          :te-label (alist-get 'trainingEffectLabel data)
-                          :type-override (cdr (assoc id types))
-                          :marker (and (member id markers) t)
-                          :title (or (cdr (assoc id overrides))
-                                     (alist-get 'activityName data)))
+              (push (list
+                     :id fit
+                     :aid id
+                     :gmt (alist-get 'startTimeGMT data)
+                     :local local
+                     :date (substring local 0 10)
+                     :day (substring local 8 10)
+                     :year (string-to-number (substring local 0 4))
+                     :month (string-to-number (substring local 5 7))
+                     :garmin-title (alist-get 'activityName data)
+                     :te-label (alist-get 'trainingEffectLabel data)
+                     :type-override (cdr (assoc id types))
+                     :marker (and (member id markers) t)
+                     :title
+                     (or (cdr (assoc id overrides))
+                         (alist-get 'activityName data)))
                     records))))))))
 
 ;;; ---- tablist view ----------------------------------------------------------
@@ -292,20 +329,29 @@ and :marker."
   (let ((y (car garmin-list--month))
         (m (cdr garmin-list--month)))
     (cl-loop
-     for r in garmin-list--cache
-     when (and (= (plist-get r :year) y) (= (plist-get r :month) m))
+     for
+     r
+     in
+     garmin-list--cache
+     when
+     (and (= (plist-get r :year) y) (= (plist-get r :month) m))
      collect
-     (list (plist-get r :id)
-           (vector (plist-get r :day)
-                   (garmin-list--type-cell r)
-                   (if (plist-get r :marker)
-                       (propertize "★" 'face 'warning)
-                     "")
-                   (truncate-string-to-width
-                    (or (plist-get r :title) "—") garmin-title-width nil nil "...")
-                   (if (garmin-list--analyzed-p r)
-                       (propertize "✓ yes" 'face 'success)
-                     (propertize "—" 'face 'shadow)))))))
+     (list
+      (plist-get r :id)
+      (vector
+       (plist-get r :day) (garmin-list--type-cell r)
+       (if (plist-get r :marker)
+           (propertize "★" 'face 'warning)
+         "")
+       (truncate-string-to-width
+        (or (plist-get r :title) "—")
+        garmin-title-width
+        nil
+        nil
+        "...")
+       (if (garmin-list--analyzed-p r)
+           (propertize "✓ yes" 'face 'success)
+         (propertize "—" 'face 'shadow)))))))
 
 (defun garmin-list--session-type (record)
   "Return RECORD's effective session type: user override or derived value."
@@ -318,10 +364,12 @@ An explicit override shows plainly; an auto-derived value is dimmed to
 signal it is a guess; an unknown type shows a shadowed em-dash."
   (let ((override (plist-get record :type-override)))
     (cond
-     (override override)
+     (override
+      override)
      ((garmin-list--derive-type record)
       (propertize (garmin-list--derive-type record) 'face 'shadow))
-     (t (propertize "—" 'face 'shadow)))))
+     (t
+      (propertize "—" 'face 'shadow)))))
 
 (defun garmin-list--update-header ()
   "Refresh the tab line to show the current month.
@@ -330,7 +378,8 @@ so the tab line only carries the month.  The header line is left to
 `tabulated-list-mode' for the column titles."
   (setq-local tab-line-format
               (format " Garmin — %04d-%02d   [? menu]"
-                      (car garmin-list--month) (cdr garmin-list--month))))
+                      (car garmin-list--month)
+                      (cdr garmin-list--month))))
 
 (defun garmin-list--goto-month (year month)
   "Display activities for YEAR and MONTH and reprint."
@@ -340,9 +389,10 @@ so the tab line only carries the month.  The header line is left to
 
 (defun garmin-list--shift-month (delta)
   "Move the displayed month by DELTA months."
-  (let ((i (+ (* (car garmin-list--month) 12)
-              (1- (cdr garmin-list--month))
-              delta)))
+  (let ((i
+         (+ (* (car garmin-list--month) 12)
+            (1- (cdr garmin-list--month))
+            delta)))
     (garmin-list--goto-month (/ i 12) (1+ (mod i 12)))))
 
 (defun garmin-list-next-month ()
@@ -374,7 +424,8 @@ so the tab line only carries the month.  The header line is left to
     (require 'garmin-emacs)))
 
 (declare-function garmin-import-fit "garmin-emacs" (fit-file))
-(declare-function garmin-emacs-set-run-properties "garmin-emacs" (file props))
+(declare-function garmin-emacs-set-run-properties "garmin-emacs"
+                  (file props))
 
 (defun garmin-list--sync-run-properties (record)
   "Stamp RECORD's session type and marker into its per-run org file.
@@ -386,38 +437,47 @@ column (override or derived); the marker is written as `yes' or removed."
     (garmin--ensure-lib)
     (garmin-emacs-set-run-properties
      file
-     (list (cons "GARMIN_SESSION_TYPE" (garmin-list--session-type record))
-           (cons "GARMIN_MARKER" (and (plist-get record :marker) "yes"))))))
+     (list
+      (cons "GARMIN_SESSION_TYPE" (garmin-list--session-type record))
+      (cons
+       "GARMIN_MARKER" (and (plist-get record :marker) "yes"))))))
 
 (defun garmin-list--record-at-point ()
   "Return the cached activity record for the line at point, or nil."
   (when-let* ((id (tabulated-list-get-id)))
-    (cl-find id garmin-list--cache
-             :key (lambda (r) (plist-get r :id)) :test #'equal)))
+    (cl-find
+     id
+     garmin-list--cache
+     :key (lambda (r) (plist-get r :id))
+     :test #'equal)))
 
 (defun garmin-list-visit-run ()
   "Open the per-run org for the activity at point, extracting it first if needed.
 `garmin-import-fit' opens an existing entry or creates it on the fly, so
 pressing RET on a not-yet-analyzed activity extracts it, then visits."
   (interactive)
-  (let ((rec (or (garmin-list--record-at-point)
-                 (user-error "No activity on this line")))
+  (let ((rec
+         (or (garmin-list--record-at-point)
+             (user-error "No activity on this line")))
         (buf (current-buffer)))
     (garmin--ensure-lib)
     (garmin-import-fit (plist-get rec :id))
     (garmin-list--sync-run-properties rec)
     (when (buffer-live-p buf)
-      (with-current-buffer buf (tabulated-list-print t)))))
+      (with-current-buffer buf
+        (tabulated-list-print t)))))
 
 (defun garmin-list-visit-week ()
   "Open the weekly running journal covering the activity at point."
   (interactive)
-  (let ((rec (or (garmin-list--record-at-point)
-                 (user-error "No activity on this line"))))
+  (let ((rec
+         (or (garmin-list--record-at-point)
+             (user-error "No activity on this line"))))
     (let ((file (garmin-list--week-file rec)))
       (if file
           (find-file file)
-        (user-error "No week journal for %s" (plist-get rec :date))))))
+        (user-error "No week journal for %s"
+                    (plist-get rec :date))))))
 
 (defun garmin-list-edit-title ()
   "Rename the activity at point.
@@ -427,18 +487,24 @@ An empty title clears the override and restores the Garmin name.
 Note: activities already extracted keep their original title in the
 per-run org."
   (interactive)
-  (let* ((rec (or (garmin-list--record-at-point)
-                  (user-error "No activity on this line")))
+  (let* ((rec
+          (or (garmin-list--record-at-point)
+              (user-error "No activity on this line")))
          (aid (plist-get rec :aid))
          (garmin (plist-get rec :garmin-title))
          (old (or (plist-get rec :title) ""))
          (new (string-trim (read-string "Title: " old))))
     (unless (string= new old)
-      (let ((ov (assoc-delete-all aid (copy-alist (garmin-list--load-overrides)))))
+      (let ((ov
+             (assoc-delete-all
+              aid (copy-alist (garmin-list--load-overrides)))))
         (unless (or (string-empty-p new) (equal new garmin))
           (push (cons aid new) ov))
         (garmin-list--save-overrides ov))
-      (setf (plist-get rec :title) (if (string-empty-p new) (or garmin "") new))
+      (setf (plist-get rec :title)
+            (if (string-empty-p new)
+                (or garmin "")
+              new))
       (tabulated-list-print t)
       (message "garmin: title updated"))))
 
@@ -450,24 +516,39 @@ override, restoring the derived value.  The override is stored in
 `garmin-session-types-file' (keyed by activity id) so it survives
 `garmindb_cli.py' re-syncs."
   (interactive)
-  (let* ((rec (or (garmin-list--record-at-point)
-                  (user-error "No activity on this line")))
+  (let* ((rec
+          (or (garmin-list--record-at-point)
+              (user-error "No activity on this line")))
          (aid (plist-get rec :aid))
          (derived (garmin-list--derive-type rec))
          (current (or (plist-get rec :type-override) derived ""))
-         (new (string-trim
-               (completing-read (format "Session type (auto: %s): " (or derived "—"))
-                                garmin-session-type-labels nil nil current))))
-    (let ((keep (and (not (string-empty-p new)) (not (equal new derived)) new))
-          (types (assoc-delete-all aid (copy-alist (garmin-list--load-session-types)))))
-      (when keep (push (cons aid keep) types))
+         (new
+          (string-trim
+           (completing-read
+            (format "Session type (auto: %s): " (or derived "—"))
+            garmin-session-type-labels
+            nil
+            nil
+            current))))
+    (let ((keep
+           (and (not (string-empty-p new))
+                (not (equal new derived))
+                new))
+          (types
+           (assoc-delete-all
+            aid (copy-alist (garmin-list--load-session-types)))))
+      (when keep
+        (push (cons aid keep) types))
       (garmin-list--write-eld garmin-session-types-file types)
       (setf (plist-get rec :type-override) keep)
       (garmin-list--sync-run-properties rec)
       (tabulated-list-print t)
       (message "garmin: session type %s"
-               (cond (keep (format "set to %s" keep))
-                     (t "cleared (auto)"))))))
+               (cond
+                (keep
+                 (format "set to %s" keep))
+                (t
+                 "cleared (auto)"))))))
 
 (defun garmin-list-toggle-marker ()
   "Toggle whether the activity at point is a marker session.
@@ -475,32 +556,42 @@ Marker sessions are reference workouts to compare later runs against.
 The set of marked ids is persisted in `garmin-markers-file', keyed by
 activity id, so it survives `garmindb_cli.py' re-syncs."
   (interactive)
-  (let* ((rec (or (garmin-list--record-at-point)
-                  (user-error "No activity on this line")))
+  (let* ((rec
+          (or (garmin-list--record-at-point)
+              (user-error "No activity on this line")))
          (aid (plist-get rec :aid))
-         (markers (delete aid (copy-sequence (garmin-list--load-markers))))
+         (markers
+          (delete aid (copy-sequence (garmin-list--load-markers))))
          (on (not (plist-get rec :marker))))
-    (garmin-list--write-eld garmin-markers-file
-                            (if on (cons aid markers) markers))
+    (garmin-list--write-eld
+     garmin-markers-file
+     (if on
+         (cons aid markers)
+       markers))
     (setf (plist-get rec :marker) on)
     (garmin-list--sync-run-properties rec)
     (tabulated-list-print t)
-    (message "garmin: %s marker" (if on "set" "cleared"))))
+    (message "garmin: %s marker"
+             (if on
+                 "set"
+               "cleared"))))
 
 (defun garmin-list-extract ()
   "Extract the activity on the current line via the import pipeline.
 Runs `garmin-import-fit' on the line's `.fit' file, then refreshes the
 analyzed column."
   (interactive)
-  (let* ((rec (or (garmin-list--record-at-point)
-                  (user-error "No activity on this line")))
+  (let* ((rec
+          (or (garmin-list--record-at-point)
+              (user-error "No activity on this line")))
          (fit (plist-get rec :id))
          (buf (current-buffer)))
     (garmin--ensure-lib)
     (save-window-excursion (garmin-import-fit fit))
     (garmin-list--sync-run-properties rec)
     (when (buffer-live-p buf)
-      (with-current-buffer buf (tabulated-list-print t)))
+      (with-current-buffer buf
+        (tabulated-list-print t)))
     (message "garmin: extracted %s" (file-name-nondirectory fit))))
 
 (defun garmin-list-extract-month ()
@@ -508,36 +599,51 @@ analyzed column."
   (interactive)
   (let* ((y (car garmin-list--month))
          (m (cdr garmin-list--month))
-         (todo (cl-remove-if-not
-                (lambda (r)
-                  (and (= (plist-get r :year) y)
-                       (= (plist-get r :month) m)
-                       (not (garmin-list--analyzed-p r))))
-                garmin-list--cache))
+         (todo
+          (cl-remove-if-not
+           (lambda (r)
+             (and (= (plist-get r :year) y)
+                  (= (plist-get r :month) m)
+                  (not (garmin-list--analyzed-p r))))
+           garmin-list--cache))
          (n (length todo)))
     (cond
      ((zerop n)
       (message "garmin: nothing to extract for %04d-%02d" y m))
-     ((yes-or-no-p (format "Extract %d activit%s of %04d-%02d? "
-                           n (if (= n 1) "y" "ies") y m))
+     ((yes-or-no-p
+       (format "Extract %d activit%s of %04d-%02d? "
+               n
+               (if (= n 1)
+                   "y"
+                 "ies")
+               y m))
       (garmin--ensure-lib)
       (save-window-excursion
         (dolist (r todo)
           (garmin-import-fit (plist-get r :id))
           (garmin-list--sync-run-properties r)))
       (tabulated-list-print t)
-      (message "garmin: extracted %d activit%s" n (if (= n 1) "y" "ies"))))))
+      (message "garmin: extracted %d activit%s"
+               n
+               (if (= n 1)
+                   "y"
+                 "ies"))))))
 
 (defun garmin-list--analyze-prompt (session week)
   "Build the headless-Claude prompt analysing SESSION, summarising into WEEK."
   (concat
    "/coach_run\n\n"
-   (format "Use the coach_run skill to analyze the running session recorded in\
- the org file:\n  %s\n\n" session)
-   (format "Write a DETAILED analysis into that same file (%s).\n" session)
+   (format
+    "Use the coach_run skill to analyze the running session recorded in\
+ the org file:\n  %s\n\n"
+    session)
+   (format "Write a DETAILED analysis into that same file (%s).\n"
+           session)
    (if week
-       (format "Also write a SUMMARIZED version into the weekly running journal:\
-\n  %s\n" week)
+       (format
+        "Also write a SUMMARIZED version into the weekly running journal:\
+\n  %s\n"
+        week)
      "There is no weekly running-journal file for this week yet; write only the\
  detailed analysis, and note the missing weekly journal.\n")
    "Edit only those files."))
@@ -557,7 +663,8 @@ analyzed column."
                (zerop (process-exit-status proc)))
           (progn
             (garmin-list--revert-file session)
-            (when week (garmin-list--revert-file week))
+            (when week
+              (garmin-list--revert-file week))
             (message "garmin: analysis complete — %s"
                      (file-name-nondirectory session)))
         (message "garmin: analysis FAILED (%s) — see *garmin-analyze*"
@@ -570,25 +677,37 @@ Writes a DETAILED analysis into the per-run org and a SUMMARY into the week's
 running journal.  Runs asynchronously; progress lands in `*garmin-analyze*'.
 The activity must be extracted first (press `x')."
   (interactive)
-  (let* ((rec (or (garmin-list--record-at-point)
-                  (user-error "No activity on this line")))
-         (session (or (garmin-list--run-file rec)
-                      (user-error "No run-file path for this activity")))
+  (let* ((rec
+          (or (garmin-list--record-at-point)
+              (user-error "No activity on this line")))
+         (session
+          (or (garmin-list--run-file rec)
+              (user-error "No run-file path for this activity")))
          (week (garmin-list--week-file rec)))
     (unless (file-exists-p session)
       (user-error "Run not extracted yet — press `x' first"))
-    (let* ((default-directory (file-name-as-directory
-                               (expand-file-name garmin-analyze-directory)))
+    (let* ((default-directory
+            (file-name-as-directory
+             (expand-file-name garmin-analyze-directory)))
            (buf (get-buffer-create "*garmin-analyze*"))
            (prompt (garmin-list--analyze-prompt session week))
-           (args (list "-p" prompt
-                       "--permission-mode" "acceptEdits"
-                       "--model" garmin-analyze-model
-                       "--output-format" "text")))
+           (args
+            (list
+             "-p"
+             prompt
+             "--permission-mode"
+             "acceptEdits"
+             "--model"
+             garmin-analyze-model
+             "--output-format"
+             "text")))
       (with-current-buffer buf
         (erase-buffer)
-        (insert (format "session: %s\nweek:    %s\nmodel:   %s\n\n"
-                        session (or week "— (none)") garmin-analyze-model)))
+        (insert
+         (format "session: %s\nweek:    %s\nmodel:   %s\n\n"
+                 session
+                 (or week "— (none)")
+                 garmin-analyze-model)))
       (make-process
        :name "garmin-analyze"
        :buffer buf
@@ -600,76 +719,97 @@ The activity must be extracted first (press `x')."
 
 ;;; Transient menu
 
-(transient-define-prefix garmin-list-menu ()
-  "Dispatch menu for `garmin-list-mode', bound to `?'.
+(transient-define-prefix
+ garmin-list-menu ()
+ "Dispatch menu for `garmin-list-mode', bound to `?'.
 Everything the activity list can do, so the tab line does not have to
 spell the bindings out.  Suffixes that only touch the line at point or
 the displayed month keep the menu open."
-  [["Visit"
-    ("RET" "Run org"        garmin-list-visit-run)
-    ("TAB" "Week journal"   garmin-list-visit-week)]
-   ["Edit"
-    ("e"   "Title"          garmin-list-edit-title :transient t)
-    ("t"   "Session type"   garmin-list-edit-type :transient t)
-    ("m"   "Toggle marker"  garmin-list-toggle-marker :transient t)]
-   ["Extract & analyze"
-    ("x"   "This activity"  garmin-list-extract :transient t)
-    ("X"   "Whole month"    garmin-list-extract-month)
-    ("a"   "Analyze (Claude)" garmin-list-analyze)]]
-  [["Month"
-    ("M-n" "Next"           garmin-list-next-month :transient t)
-    ("M-p" "Previous"       garmin-list-previous-month :transient t)
-    ("."   "Today"          garmin-list-current-month :transient t)]
-   ["List"
-    ("g"   "Rescan"         revert-buffer :transient t)
-    ("s"   "Sort column"    tablist-sort :transient t)
-    ("q"   "Quit menu"      transient-quit-one)]]
-  ;; Move point without leaving the menu.
-  [""
-   :hide always
-   ("n"      "Next line"     next-line :transient t)
-   ("p"      "Previous line" previous-line :transient t)
-   ("<down>" "Next line"     next-line :transient t)
-   ("<up>"   "Previous line" previous-line :transient t)])
+ [["Visit"
+   ("RET" "Run org" garmin-list-visit-run)
+   ("TAB" "Week journal" garmin-list-visit-week)]
+  ["Edit"
+   ("e" "Title" garmin-list-edit-title :transient t)
+   ("t" "Session type" garmin-list-edit-type :transient t)
+   ("m" "Toggle marker" garmin-list-toggle-marker :transient t)]
+  ["Extract & analyze"
+   ("x" "This activity" garmin-list-extract :transient t)
+   ("X" "Whole month" garmin-list-extract-month)
+   ("a" "Analyze (Claude)" garmin-list-analyze)]]
+ [["Month"
+   ("M-n" "Next" garmin-list-next-month :transient t)
+   ("M-p" "Previous" garmin-list-previous-month :transient t)
+   ("." "Today" garmin-list-current-month :transient t)]
+  ["List"
+   ("g" "Rescan" revert-buffer :transient t)
+   ("s" "Sort column" tablist-sort :transient t)
+   ("q" "Quit menu" transient-quit-one)]]
+ ;; Move point without leaving the menu.
+ [""
+  :hide
+  always
+  ("n" "Next line" next-line :transient t)
+  ("p" "Previous line" previous-line :transient t)
+  ("<down>" "Next line" next-line :transient t)
+  ("<up>" "Previous line" previous-line :transient t)])
 
 (defvar-keymap garmin-list-mode-map
-  :doc "Keymap for `garmin-list-mode'."
-  "?"   #'garmin-list-menu
-  "a"   #'garmin-list-analyze
-  "e"   #'garmin-list-edit-title
-  "X"   #'garmin-list-extract-month
-  "M-n" #'garmin-list-next-month
-  "M-p" #'garmin-list-previous-month
-  "."   #'garmin-list-current-month)
+  :doc
+  "Keymap for `garmin-list-mode'."
+  "?"
+  #'garmin-list-menu
+  "a"
+  #'garmin-list-analyze
+  "e"
+  #'garmin-list-edit-title
+  "X"
+  #'garmin-list-extract-month
+  "M-n"
+  #'garmin-list-next-month
+  "M-p"
+  #'garmin-list-previous-month
+  "."
+  #'garmin-list-current-month)
 
 (defvar-keymap garmin-list--override-map
-  :doc "Bindings shadowing `tablist-minor-mode-map' in Garmin buffers.
+  :doc
+  "Bindings shadowing `tablist-minor-mode-map' in Garmin buffers.
 `tablist' claims RET, TAB, `t' (toggle-marks) and `m' (mark), so they
 are overridden here."
-  "RET" #'garmin-list-visit-run
-  "TAB" #'garmin-list-visit-week
-  "x"   #'garmin-list-extract
-  "t"   #'garmin-list-edit-type
-  "m"   #'garmin-list-toggle-marker)
+  "RET"
+  #'garmin-list-visit-run
+  "TAB"
+  #'garmin-list-visit-week
+  "x"
+  #'garmin-list-extract
+  "t"
+  #'garmin-list-edit-type
+  "m"
+  #'garmin-list-toggle-marker)
 
-(define-derived-mode garmin-list-mode tabulated-list-mode "Garmin"
-  "Major mode for browsing Garmin activities, one month at a time."
-  (setq tabulated-list-format
-        (vector '("Day" 4 t)
-                '("Session" 12 t)
-                '("Mark" 4 t)
-                (list "Title" garmin-title-width t)
-                '("Analyzed" 10 t))
-        tabulated-list-padding 2
-        tabulated-list-sort-key (cons "Day" t)
-        tabulated-list-entries #'garmin-list--entries)
-  (setq-local revert-buffer-function #'garmin-list--revert)
-  (tabulated-list-init-header)
-  (tablist-minor-mode)
-  ;; `tablist' binds RET/TAB in its minor-mode map, which would otherwise
-  ;; shadow ours; override just those keys for this buffer.
-  (setq-local minor-mode-overriding-map-alist
-              `((tablist-minor-mode . ,garmin-list--override-map))))
+(define-derived-mode
+ garmin-list-mode
+ tabulated-list-mode
+ "Garmin"
+ "Major mode for browsing Garmin activities, one month at a time."
+ (setq
+  tabulated-list-format
+  (vector
+   '("Day" 4 t)
+   '("Session" 12 t)
+   '("Mark" 4 t)
+   (list "Title" garmin-title-width t)
+   '("Analyzed" 10 t))
+  tabulated-list-padding 2
+  tabulated-list-sort-key (cons "Day" t)
+  tabulated-list-entries #'garmin-list--entries)
+ (setq-local revert-buffer-function #'garmin-list--revert)
+ (tabulated-list-init-header)
+ (tablist-minor-mode)
+ ;; `tablist' binds RET/TAB in its minor-mode map, which would otherwise
+ ;; shadow ours; override just those keys for this buffer.
+ (setq-local minor-mode-overriding-map-alist
+             `((tablist-minor-mode . ,garmin-list--override-map))))
 
 ;;;###autoload
 (defun garmin-list ()

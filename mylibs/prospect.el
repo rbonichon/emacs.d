@@ -23,7 +23,8 @@
   "Freelance prospect tracking helpers."
   :group 'org)
 
-(defcustom prospect/zknotes-dir (expand-file-name "~/documents/org/zknotes/")
+(defcustom prospect/zknotes-dir
+  (expand-file-name "~/documents/org/zknotes/")
   "Directory holding org-roam notes."
   :type 'directory)
 
@@ -67,8 +68,11 @@
   "Return the job description text: the region if active, else the clipboard."
   (string-trim
    (if (use-region-p)
-       (buffer-substring-no-properties (region-beginning) (region-end))
-     (or (ignore-errors (current-kill 0 t)) ""))))
+       (buffer-substring-no-properties
+        (region-beginning) (region-end))
+     (or (ignore-errors
+           (current-kill 0 t))
+         ""))))
 
 (defun prospect--tracker-file ()
   "Return the tracker file.
@@ -76,16 +80,22 @@ Use `prospect/tracker-file' when it exists (fast path); otherwise resolve
 `prospect/tracker-id' with `org-id-find', which may trigger an ID scan."
   (if (file-exists-p prospect/tracker-file)
       prospect/tracker-file
-    (or (car (ignore-errors (org-id-find prospect/tracker-id)))
-        (user-error "Tracker not found (id %s)" prospect/tracker-id))))
+    (or (car
+         (ignore-errors
+           (org-id-find prospect/tracker-id)))
+        (user-error "Tracker not found (id %s)"
+                    prospect/tracker-id))))
 
 (defun prospect--goto-pipeline-table ()
   "Move point to the first line of the pipeline table.  Assumes tracker buffer."
   (goto-char (point-min))
-  (unless (re-search-forward
-           (format "^\\*+[ \t]+%s[ \t]*$" (regexp-quote prospect/pipeline-heading))
-           nil t)
-    (user-error "No `%s' heading in %s" prospect/pipeline-heading buffer-file-name))
+  (unless (re-search-forward (format "^\\*+[ \t]+%s[ \t]*$"
+                                     (regexp-quote
+                                      prospect/pipeline-heading))
+                             nil t)
+    (user-error "No `%s' heading in %s"
+                prospect/pipeline-heading
+                buffer-file-name))
   (unless (re-search-forward "^[ \t]*|" nil t)
     (user-error "No table under `%s'" prospect/pipeline-heading))
   (beginning-of-line))
@@ -102,8 +112,11 @@ Use `prospect/tracker-file' when it exists (fast path); otherwise resolve
   "Return the 1-based index of the column whose header matches NAME."
   (let* ((rows (seq-filter #'listp (org-table-to-lisp)))
          (header (car rows))
-         (idx (cl-position-if (lambda (f) (string-match-p (regexp-quote name) f))
-                              header)))
+         (idx
+          (cl-position-if
+           (lambda (f)
+             (string-match-p (regexp-quote name) f))
+           header)))
     (1+ (or idx (user-error "No column matching `%s'" name)))))
 
 (defun prospect--stamp (text)
@@ -118,18 +131,24 @@ Use `prospect/tracker-file' when it exists (fast path); otherwise resolve
    ":PROPERTIES:\n"
    (format ":ID:       %s\n" id)
    ":END:\n"
-   (format "#+title: Prospect — %s%s\n"
-           company
-           (cond ((string-empty-p role) "")
-                 ;; avoid "Company (Role (detail))" when the role is already parenthesised
-                 ((string-match-p "(" role) (format " — %s" role))
-                 (t (format " (%s)" role))))
+   (format
+    "#+title: Prospect — %s%s\n"
+    company
+    (cond
+     ((string-empty-p role)
+      "")
+     ;; avoid "Company (Role (detail))" when the role is already parenthesised
+     ((string-match-p "(" role)
+      (format " — %s" role))
+     (t
+      (format " (%s)" role))))
    (format "#+filetags: %s\n" prospect/filetags)
    (format "#+date: [%s]\n\n" (format-time-string "%Y-%m-%d"))
    (format "Lié à [[id:%s][Prospect tracker]]. *JD reçue %s*%s\n\n"
-           prospect/tracker-id
-           (format-time-string "%Y-%m-%d")
-           (if (string-empty-p source) "." (format " — %s" source)))
+           prospect/tracker-id (format-time-string "%Y-%m-%d")
+           (if (string-empty-p source)
+               "."
+             (format " — %s" source)))
    "* Lecture rapide (verdict)\n\n"
    "TODO priorité (P1/P2/P3) + la raison en une phrase.\n\n"
    "* Qui / quoi\n\n"
@@ -138,7 +157,8 @@ Use `prospect/tracker-file' when it exists (fast path); otherwise resolve
    "- Sources :\n\n"
    "* La JD\n\n"
    "#+begin_quote\n"
-   (string-trim jd) "\n"
+   (string-trim jd)
+   "\n"
    "#+end_quote\n\n"
    "* Fit\n\n"
    "| Axe (JD) | Verdict |\n"
@@ -172,46 +192,55 @@ Use `prospect/tracker-file' when it exists (fast path); otherwise resolve
   "Create a prospect note for COMPANY / ROLE and log it in the tracker.
 SOURCE is a free-form origin (\"email jobs@…\", URL, \"intro X\").
 The job description is taken from the active region, or from the clipboard."
-  (interactive
-   (list (read-string "Company: ")
-         (read-string "Role: ")
-         (read-string "Source (email/URL/intro): ")))
+  (interactive (list
+                (read-string "Company: ")
+                (read-string "Role: ")
+                (read-string "Source (email/URL/intro): ")))
   (let* ((jd (prospect--jd-text))
          (id (org-id-new))
-         (file (expand-file-name
-                (format "%s-prospect_%s.org"
-                        (format-time-string "%Y%m%d%H%M%S")
-                        (prospect--slug (concat company " " role)))
-                prospect/zknotes-dir)))
+         (file
+          (expand-file-name (format "%s-prospect_%s.org"
+                                    (format-time-string
+                                     "%Y%m%d%H%M%S")
+                                    (prospect--slug
+                                     (concat company " " role)))
+                            prospect/zknotes-dir)))
     (when (string-empty-p jd)
-      (message "prospect: no region and empty clipboard — JD block left empty"))
+      (message
+       "prospect: no region and empty clipboard — JD block left empty"))
     (with-temp-file file
       (insert (prospect--skeleton id company role source jd)))
     (prospect/add-tracker-row company role id)
     (when (fboundp 'org-roam-db-update-file)
-      (ignore-errors (org-roam-db-update-file file)))
+      (ignore-errors
+        (org-roam-db-update-file file)))
     (find-file file)
     (goto-char (point-min))
     (re-search-forward "^\\* Lecture rapide" nil t)
-    (message "prospect: %s created and logged in the tracker" (file-name-nondirectory file))
+    (message "prospect: %s created and logged in the tracker"
+             (file-name-nondirectory file))
     file))
 
 ;;;###autoload
 (defun prospect/add-tracker-row (company role note-id)
   "Append a pipeline row for COMPANY / ROLE linking NOTE-ID, in the tracker."
-  (interactive (list (read-string "Company: ")
-                     (read-string "Role: ")
-                     (read-string "Note ID: ")))
+  (interactive (list
+                (read-string "Company: ")
+                (read-string "Role: ")
+                (read-string "Note ID: ")))
   (let ((tracker (prospect--tracker-file)))
     (with-current-buffer (find-file-noselect tracker)
       (save-excursion
         (prospect--goto-pipeline-table)
         (prospect--append-row
-         (format "| *%s*%s | | | | | %s → [[id:%s][note]] | à qualifier |"
-                 company
-                 (if (string-empty-p role) "" (format " — %s" role))
-                 (prospect--stamp prospect/default-status)
-                 note-id)))
+         (format
+          "| *%s*%s | | | | | %s → [[id:%s][note]] | à qualifier |"
+          company
+          (if (string-empty-p role)
+              ""
+            (format " — %s" role))
+          (prospect--stamp prospect/default-status)
+          note-id)))
       (save-buffer))))
 
 ;;;###autoload

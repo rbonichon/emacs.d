@@ -8,11 +8,9 @@
     (org-copy-subtree)
     (goto-char (point-min))
     (re-search-forward (format "\*+ %s" section-name))
-    (org-paste-subtree)
-    )
+    (org-paste-subtree))
   ;; When succesful, remove it from current location
-  (org-cut-subtree)
-  )
+  (org-cut-subtree))
 
 (defun rb/org-reading-start ()
   "Mark a reading entry a being read"
@@ -28,15 +26,15 @@
   (org-todo "DONE")
   (rb/org-refile-subtree "Done reading"))
 
-(defhydra hydra-rb-read ()
-  "Hydra to deal with tracking reads"
-  ("e" rb/org-reading-end "end reading")
-  ("s" rb/org-reading-start "start reading")
-  )
+(defhydra
+ hydra-rb-read
+ ()
+ "Hydra to deal with tracking reads"
+ ("e" rb/org-reading-end "end reading")
+ ("s" rb/org-reading-start "start reading"))
 
 
 (defun read-test (args)
   "docstring"
-  (interactive )
-  )
+  (interactive))
 (provide 'rb-read)

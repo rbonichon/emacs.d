@@ -70,13 +70,15 @@ Folders under [Gmail]/ are always ignored."
   "Append FMT/ARGS to the *mu4e-gmail-labels* buffer."
   (with-current-buffer (get-buffer-create "*mu4e-gmail-labels*")
     (goto-char (point-max))
-    (insert (format-time-string "%F %T ") (apply #'format fmt args) "\n")))
+    (insert
+     (format-time-string "%F %T ") (apply #'format fmt args) "\n")))
 
 (defun mu4e-gmail-labels--mu-args (&rest args)
   "ARGS for mu, preceded by --muhome when `mu4e-mu-home' is set."
-  (append args
-          (and (bound-and-true-p mu4e-mu-home)
-               (list (concat "--muhome=" (expand-file-name mu4e-mu-home))))))
+  (append
+   args
+   (and (bound-and-true-p mu4e-mu-home)
+        (list (concat "--muhome=" (expand-file-name mu4e-mu-home))))))
 
 (defun mu4e-gmail-labels--mu-binary ()
   (or (bound-and-true-p mu4e-mu-binary) (executable-find "mu")))
@@ -88,31 +90,42 @@ E.g. \"Newsletters/feisty duck\" gives (\"Newsletters\" \"feisty_duck\")."
     (unless (or (null parts)
                 (string-prefix-p "[Gmail]" (car parts))
                 (and (null (cdr parts))
-                     (member (car parts) mu4e-gmail-labels/ignored-folders)))
+                     (member
+                      (car parts) mu4e-gmail-labels/ignored-folders)))
       (seq-filter
-       (lambda (label) (string-match-p mu4e-gmail-labels--valid-rx label))
-       (mapcar (lambda (part)
-                 (replace-regexp-in-string "[[:space:]]+" "_" (string-trim part)))
-               parts)))))
+       (lambda (label)
+         (string-match-p mu4e-gmail-labels--valid-rx label))
+       (mapcar
+        (lambda (part)
+          (replace-regexp-in-string
+           "[[:space:]]+" "_" (string-trim part)))
+        parts)))))
 
 (defun mu4e-gmail-labels--folders ()
   "Gmail folders on disk, relative to the Gmail maildir.
 Walks directories only, so the message files are never listed."
-  (let ((root (expand-file-name
-               (string-remove-prefix "/" mu4e-gmail-labels/maildir)
-               (or (bound-and-true-p mu4e-maildir) "~/.mail")))
+  (let ((root
+         (expand-file-name (string-remove-prefix
+                            "/" mu4e-gmail-labels/maildir)
+                           (or (bound-and-true-p mu4e-maildir)
+                               "~/.mail")))
         folders)
-    (cl-labels ((walk (dir rel)
-                  (dolist (name (directory-files dir nil "\\`[^.]" t))
-                    (let ((path (expand-file-name name dir)))
-                      (when (and (file-directory-p path)
-                                 (not (member name '("cur" "new" "tmp"))))
-                        (let ((sub (if rel (concat rel "/" name) name)))
-                          (when (file-directory-p (expand-file-name "cur" path))
-                            (push sub folders))
-                          (walk path sub)))))))
-      (when (file-directory-p root)
-        (walk root nil)))
+    (cl-labels
+     ((walk
+       (dir rel)
+       (dolist (name (directory-files dir nil "\\`[^.]" t))
+         (let ((path (expand-file-name name dir)))
+           (when (and (file-directory-p path)
+                      (not (member name '("cur" "new" "tmp"))))
+             (let ((sub
+                    (if rel
+                        (concat rel "/" name)
+                      name)))
+               (when (file-directory-p (expand-file-name "cur" path))
+                 (push sub folders))
+               (walk path sub)))))))
+     (when (file-directory-p root)
+       (walk root nil)))
     folders))
 
 (defun mu4e-gmail-labels--deltas (output managed)
@@ -128,56 +141,68 @@ Return an alist (DELTA . MSGIDS), DELTA being mu's \"+a,-b\" syntax."
     (dolist (line (split-string output "\n" t))
       (pcase (split-string line "\t")
         (`(,msgid ,labels ,maildir . ,_)
-         (unless (or (string-empty-p msgid) (string-search "\"" msgid))
-           (puthash msgid
-                    (seq-union (gethash msgid have)
-                               (split-string labels "," t))
-                    have)
-           (puthash msgid
-                    (seq-union (gethash msgid want)
-                               (and (string-prefix-p prefix maildir)
-                                    (mu4e-gmail-labels/folder-labels
-                                     (substring maildir (length prefix)))))
-                    want)))))
+         (unless (or (string-empty-p msgid)
+                     (string-search "\"" msgid))
+           (puthash
+            msgid
+            (seq-union
+             (gethash msgid have) (split-string labels "," t))
+            have)
+           (puthash
+            msgid
+            (seq-union
+             (gethash msgid want)
+             (and (string-prefix-p prefix maildir)
+                  (mu4e-gmail-labels/folder-labels
+                   (substring maildir (length prefix)))))
+            want)))))
     (maphash
      (lambda (msgid current)
        (let* ((wanted (gethash msgid want))
               (add (seq-difference wanted current))
-              (del (seq-filter (lambda (l) (and (gethash l managed)
-                                                (not (member l wanted))))
-                               current)))
+              (del
+               (seq-filter
+                (lambda (l)
+                  (and (gethash l managed) (not (member l wanted))))
+                current)))
          (when (or add del)
-           (let ((delta (string-join
-                         (append (mapcar (lambda (l) (concat "+" l))
-                                         (sort add #'string<))
-                                 (mapcar (lambda (l) (concat "-" l))
-                                         (sort del #'string<)))
-                         ",")))
+           (let ((delta
+                  (string-join (append
+                                (mapcar
+                                 (lambda (l) (concat "+" l))
+                                 (sort add #'string<))
+                                (mapcar
+                                 (lambda (l) (concat "-" l))
+                                 (sort del #'string<)))
+                               ",")))
              (push msgid (gethash delta groups))))))
      have)
-    (maphash (lambda (delta ids) (push (cons delta ids) result)) groups)
+    (maphash
+     (lambda (delta ids) (push (cons delta ids) result)) groups)
     result))
 
 (defun mu4e-gmail-labels--commands (deltas)
   "`mu labels update' argument lists for DELTAS, in batches."
-  (cl-loop for (delta . ids) in deltas
-           append (cl-loop for batch in (seq-split ids mu4e-gmail-labels/batch-size)
-                           collect
-                           (mu4e-gmail-labels--mu-args
-                            "labels" "update"
-                            ;; copies of the message in other accounts stay as is
-                            (format "maildir:%s* AND (%s)"
-                                    mu4e-gmail-labels/maildir
-                                    (mapconcat (lambda (id) (format "msgid:\"%s\"" id))
-                                               batch " OR "))
-                            (concat "--labels=" delta)))))
+  (cl-loop
+   for (delta . ids) in deltas append
+   (cl-loop
+    for batch in (seq-split ids mu4e-gmail-labels/batch-size) collect
+    (mu4e-gmail-labels--mu-args
+     "labels" "update"
+     ;; copies of the message in other accounts stay as is
+     (format "maildir:%s* AND (%s)"
+             mu4e-gmail-labels/maildir
+             (mapconcat (lambda (id) (format "msgid:\"%s\"" id)) batch
+                        " OR "))
+     (concat "--labels=" delta)))))
 
 (defun mu4e-gmail-labels--stop-server ()
   "Stop mu4e's server, if it runs, so the database lock is free."
   (when (and (featurep 'mu4e-server) (mu4e-running-p))
     (let ((proc mu4e--server-process))
       (mu4e--server-kill)
-      (with-timeout (5 (mu4e-gmail-labels--log "server still alive after 5s"))
+      (with-timeout (5 (mu4e-gmail-labels--log
+                        "server still alive after 5s"))
         (while (process-live-p proc)
           (accept-process-output proc 0.1))))))
 
@@ -195,7 +220,9 @@ A command that fails to get the lock is retried, up to RETRIES times."
        (lambda (proc _event)
          (unless (process-live-p proc)
            (let ((code (process-exit-status proc))
-                 (out (with-current-buffer buf (string-trim (buffer-string)))))
+                 (out
+                  (with-current-buffer buf
+                    (string-trim (buffer-string)))))
              (kill-buffer buf)
              (cond
               ((memq code '(0 2))
@@ -204,10 +231,14 @@ A command that fails to get the lock is retried, up to RETRIES times."
                ;; lock still held: the server may not be gone yet
                (mu4e-gmail-labels--stop-server)
                (run-at-time 1 nil #'mu4e-gmail-labels--run
-                            commands done (1- retries)))
+                            commands
+                            done
+                            (1- retries)))
               (t
                (mu4e-gmail-labels--log "mu %s failed (%d): %s"
-                                       (string-join (car commands) " ") code out)
+                                       (string-join (car commands)
+                                                    " ")
+                                       code out)
                (funcall done nil))))))))))
 
 ;;;###autoload
@@ -225,47 +256,71 @@ See the commentary of mu4e-gmail-labels.el."
           (make-process
            :name "mu4e-gmail-labels-find"
            :buffer buf
-           :command (cons (mu4e-gmail-labels--mu-binary)
-                          (mu4e-gmail-labels--mu-args
-                           "find" "--nocolor" "--fields=i\tq\tm"
-                           (format "maildir:%s*" mu4e-gmail-labels/maildir)))
+           :command
+           (cons
+            (mu4e-gmail-labels--mu-binary)
+            (mu4e-gmail-labels--mu-args
+             "find"
+             "--nocolor"
+             "--fields=i\tq\tm"
+             (format "maildir:%s*" mu4e-gmail-labels/maildir)))
            :stderr (get-buffer-create " *mu4e-gmail-labels-stderr*")
            :sentinel
            (lambda (proc _event)
              (unless (process-live-p proc)
                (let ((code (process-exit-status proc))
-                     (output (with-current-buffer buf (buffer-string))))
+                     (output
+                      (with-current-buffer buf
+                        (buffer-string))))
                  (kill-buffer buf)
                  (if (not (memq code '(0 2)))
                      (progn
                        (setq mu4e-gmail-labels--running nil)
-                       (mu4e-gmail-labels--log "mu find failed (%d)" code))
+                       (mu4e-gmail-labels--log "mu find failed (%d)"
+                                               code))
                    (let ((managed (make-hash-table :test #'equal)))
                      (dolist (folder (mu4e-gmail-labels--folders))
-                       (dolist (label (mu4e-gmail-labels/folder-labels folder))
+                       (dolist (label
+                                (mu4e-gmail-labels/folder-labels
+                                 folder))
                          (puthash label t managed)))
-                     (let* ((deltas (mu4e-gmail-labels--deltas output managed))
-                            (count (apply #'+ (mapcar (lambda (d) (length (cdr d)))
-                                                      deltas))))
+                     (let* ((deltas
+                             (mu4e-gmail-labels--deltas
+                              output managed))
+                            (count
+                             (apply #'+
+                                    (mapcar
+                                     (lambda (d)
+                                       (length (cdr d)))
+                                     deltas))))
                        (if (null deltas)
                            (progn
                              (setq mu4e-gmail-labels--running nil)
                              (when verbose
-                               (message "mu4e-gmail-labels: labels up to date")))
-                         (mu4e-gmail-labels--log "relabelling %d message(s)" count)
+                               (message
+                                "mu4e-gmail-labels: labels up to date")))
+                         (mu4e-gmail-labels--log
+                          "relabelling %d message(s)"
+                          count)
                          (mu4e-gmail-labels--stop-server)
                          (mu4e-gmail-labels--run
                           (mu4e-gmail-labels--commands deltas)
                           (lambda (ok)
                             (setq mu4e-gmail-labels--running nil)
                             (mu4e-gmail-labels--log
-                             (if ok "relabelled %d message(s)"
+                             (if ok
+                                 "relabelled %d message(s)"
                                "sync of %d message(s) stopped on an error")
                              count)
-                            (message "mu4e-gmail-labels: %s %d message(s)%s"
-                                     (if ok "relabelled" "failed relabelling")
-                                     count
-                                     (if ok "" ", see *mu4e-gmail-labels*")))
+                            (message
+                             "mu4e-gmail-labels: %s %d message(s)%s"
+                             (if ok
+                                 "relabelled"
+                               "failed relabelling")
+                             count
+                             (if ok
+                                 ""
+                               ", see *mu4e-gmail-labels*")))
                           10)))))))))
         (error
          (setq mu4e-gmail-labels--running nil)
@@ -278,7 +333,8 @@ See the commentary of mu4e-gmail-labels.el."
     (mu4e-gmail-labels/sync)))
 
 (with-eval-after-load 'mu4e
-  (add-hook 'mu4e-index-updated-hook #'mu4e-gmail-labels--after-index))
+  (add-hook
+   'mu4e-index-updated-hook #'mu4e-gmail-labels--after-index))
 
 (provide 'mu4e-gmail-labels)
 ;;; mu4e-gmail-labels.el ends here

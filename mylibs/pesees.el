@@ -28,7 +28,8 @@
   :type 'string)
 
 (defcustom pesees/note-file
-  (expand-file-name "20261009080000-suivi_pesees_2026.org" "~/documents/org/zknotes/")
+  (expand-file-name "20261009080000-suivi_pesees_2026.org"
+                    "~/documents/org/zknotes/")
   "Fallback note path, used when `pesees/note-id' does not resolve."
   :type 'file)
 
@@ -42,15 +43,19 @@
 
 (defun pesees/--file ()
   "File holding the weigh-in note."
-  (or (ignore-errors (car (org-id-find pesees/note-id)))
+  (or (ignore-errors
+        (car (org-id-find pesees/note-id)))
       pesees/note-file))
 
 (defun pesees/--goto-table ()
   "Move point to the first data row of the table under `pesees/heading'."
   (goto-char (point-min))
-  (unless (re-search-forward
-           (format "^\\*+[ \t]+%s[ \t]*$" (regexp-quote pesees/heading)) nil t)
-    (user-error "No \"%s\" heading in %s" pesees/heading (buffer-file-name)))
+  (unless (re-search-forward (format "^\\*+[ \t]+%s[ \t]*$"
+                                     (regexp-quote pesees/heading))
+                             nil t)
+    (user-error "No \"%s\" heading in %s"
+                pesees/heading
+                (buffer-file-name)))
   (unless (re-search-forward org-table-line-regexp nil t)
     (user-error "No table under \"%s\"" pesees/heading))
   (goto-char (org-table-begin)))
@@ -61,38 +66,53 @@
 
 (defun pesees/--read-rows ()
   "Data rows of the table at point, as lists (DATE WEIGHT NOTE)."
-  (cl-loop for row in (org-table-to-lisp)
-           when (and (listp row)
-                     (string-match-p "[0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}" (nth 0 row)))
-           collect (list (string-trim (nth 0 row))
-                         (string-to-number (nth 1 row))
-                         (string-trim (or (nth 4 row) "")))))
+  (cl-loop
+   for row in (org-table-to-lisp) when
+   (and (listp row)
+        (string-match-p
+         "[0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}" (nth 0 row)))
+   collect
+   (list
+    (string-trim (nth 0 row))
+    (string-to-number (nth 1 row))
+    (string-trim (or (nth 4 row) "")))))
 
 (defun pesees/--mean (rows day)
   "Mean weight of ROWS dated in the window ending on DAY."
-  (let ((in (seq-filter (lambda (r)
-                          (let ((d (pesees/--day (car r))))
-                            (and (<= d day) (> d (- day pesees/window-days)))))
-                        rows)))
+  (let ((in
+         (seq-filter
+          (lambda (r)
+            (let ((d (pesees/--day (car r))))
+              (and (<= d day) (> d (- day pesees/window-days)))))
+          rows)))
     (/ (apply #'+ (mapcar #'cadr in)) (float (length in)))))
 
 (defun pesees/--render (rows)
   "Table lines for ROWS, sorted by date, with derived columns."
-  (let ((rows (sort (copy-sequence rows)
-                    (lambda (a b) (< (pesees/--day (car a)) (pesees/--day (car b)))))))
+  (let ((rows
+         (sort (copy-sequence rows)
+               (lambda (a b)
+                 (< (pesees/--day (car a)) (pesees/--day (car b)))))))
     (mapcar
      (lambda (r)
        (let* ((day (pesees/--day (car r)))
               (mean (pesees/--mean rows day))
-              (before (seq-filter (lambda (o)
-                                    (<= (pesees/--day (car o))
-                                        (- day pesees/window-days)))
-                                  rows))
-              (delta (when before
-                       (- mean (pesees/--mean rows (pesees/--day (caar (last before))))))))
+              (before
+               (seq-filter
+                (lambda (o)
+                  (<= (pesees/--day (car o))
+                      (- day pesees/window-days)))
+                rows))
+              (delta
+               (when before
+                 (- mean
+                    (pesees/--mean
+                     rows (pesees/--day (caar (last before))))))))
          (format "| %s | %.1f | %.2f | %s | %s |"
                  (car r) (cadr r) mean
-                 (if delta (format "%+.2f" delta) "")
+                 (if delta
+                     (format "%+.2f" delta)
+                   "")
                  (nth 2 r))))
      rows)))
 
@@ -100,9 +120,14 @@
   "Replace the data rows of the table at point by ROWS, recomputed."
   (let* ((beg (org-table-begin))
          (end (org-table-end))
-         (header (save-excursion
-                   (goto-char beg)
-                   (buffer-substring beg (progn (forward-line 2) (point))))))
+         (header
+          (save-excursion
+            (goto-char beg)
+            (buffer-substring
+             beg
+             (progn
+               (forward-line 2)
+               (point))))))
     (delete-region beg end)
     (goto-char beg)
     (insert header (string-join (pesees/--render rows) "\n") "\n")
@@ -118,24 +143,31 @@
   "Record WEIGHT (kg) for DATE (default today), with an optional NOTE.
 A weigh-in already recorded for DATE is replaced.  Saves the note and
 returns the new 7-day mean."
-  (interactive
-   (list (read-number "Poids (kg) : ")
-         (org-read-date nil nil nil "Date : ")
-         (read-string "Note (facultatif) : ")))
+  (interactive (list
+                (read-number "Poids (kg) : ")
+                (org-read-date nil nil nil "Date : ")
+                (read-string "Note (facultatif) : ")))
   (let* ((date (or date (format-time-string "%Y-%m-%d")))
          (stamp (pesees/--timestamp date))
          (buffer (find-file-noselect (pesees/--file))))
     (with-current-buffer buffer
       (save-excursion
         (pesees/--goto-table)
-        (let* ((rows (seq-remove (lambda (r) (= (pesees/--day (car r)) (pesees/--day date)))
-                                 (pesees/--read-rows)))
-               (rows (cons (list stamp (float weight) (or note "")) rows)))
+        (let* ((rows
+                (seq-remove
+                 (lambda (r)
+                   (= (pesees/--day (car r)) (pesees/--day date)))
+                 (pesees/--read-rows)))
+               (rows
+                (cons (list stamp (float weight) (or note "")) rows)))
           (pesees/--rewrite rows)
           (save-buffer)
           (let ((mean (pesees/--mean rows (pesees/--day date))))
             (message "Pesée %s : %.1f kg, moyenne %d j : %.2f kg"
-                     stamp weight pesees/window-days mean)
+                     stamp
+                     weight
+                     pesees/window-days
+                     mean)
             mean))))))
 
 ;;;###autoload

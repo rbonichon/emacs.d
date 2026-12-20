@@ -58,32 +58,41 @@ Without it they stay in the Trash, recoverable, for 30 days."
 
 (defun gmail-offload--gmail-files (files)
   "FILES that are synced Gmail copies."
-  (let ((root (file-name-as-directory (expand-file-name gmail-offload/maildir))))
-    (seq-filter (lambda (f) (string-prefix-p root (expand-file-name f))) files)))
+  (let ((root
+         (file-name-as-directory
+          (expand-file-name gmail-offload/maildir))))
+    (seq-filter
+     (lambda (f) (string-prefix-p root (expand-file-name f))) files)))
 
 (defun gmail-offload--run (files purge done)
   "Run gmail-offload on FILES (PURGE as --purge), then call DONE with success."
   (let ((buf (get-buffer-create "*gmail-offload*")))
     (with-current-buffer buf
       (goto-char (point-max))
-      (insert (format-time-string "\n== %F %T ") (format "%d file(s)\n" (length files))))
+      (insert
+       (format-time-string "\n== %F %T ")
+       (format "%d file(s)\n" (length files))))
     (make-process
      :name "gmail-offload"
      :buffer buf
-     :command (append (list gmail-offload/program)
-                      (and purge '("--purge"))
-                      files)
+     :command
+     (append
+      (list gmail-offload/program) (and purge '("--purge")) files)
      :sentinel
      (lambda (proc _event)
        (unless (process-live-p proc)
          (let ((ok (zerop (process-exit-status proc)))
-               (summary (with-current-buffer (process-buffer proc)
-                          (save-excursion
-                            (goto-char (point-max))
-                            (forward-line -1)
-                            (string-trim (thing-at-point 'line t))))))
-           (message "gmail-offload: %s%s" summary
-                    (if ok "" " — errors, see *gmail-offload*"))
+               (summary
+                (with-current-buffer (process-buffer proc)
+                  (save-excursion
+                    (goto-char (point-max))
+                    (forward-line -1)
+                    (string-trim (thing-at-point 'line t))))))
+           (message "gmail-offload: %s%s"
+                    summary
+                    (if ok
+                        ""
+                      " — errors, see *gmail-offload*"))
            (funcall done ok)))))))
 
 ;;;; mu4e
@@ -92,33 +101,40 @@ Without it they stay in the Trash, recoverable, for 30 days."
   (let ((path (mu4e-message-field msg :path)))
     (if (gmail-offload--gmail-files (list path))
         (push path gmail-offload--pending)
-      (message "gmail-offload: %s is not a Gmail message, skipped" path))))
+      (message "gmail-offload: %s is not a Gmail message, skipped"
+               path))))
 
 (defun gmail-offload--mu4e-execute (orig &rest args)
   "Around `mu4e-mark-execute-all': run one gmail-offload for the batch."
   (let ((gmail-offload--pending nil))
     (prog1 (apply orig args)
       (when gmail-offload--pending
-        (gmail-offload--run (nreverse gmail-offload--pending)
-                            gmail-offload/purge
-                            (lambda (_ok) (mu4e-update-index)))))))
+        (gmail-offload--run
+         (nreverse gmail-offload--pending)
+         gmail-offload/purge
+         (lambda (_ok) (mu4e-update-index)))))))
 
 (defun gmail-offload/mu4e-mark ()
   "Mark the message at point to be kept locally and removed from Gmail."
   (interactive)
   (if (derived-mode-p 'mu4e-view-mode)
-      (mu4e--view-in-headers-context (mu4e-headers-mark-and-next 'offload))
+      (mu4e--view-in-headers-context
+       (mu4e-headers-mark-and-next 'offload))
     (mu4e-headers-mark-and-next 'offload)))
 
 (with-eval-after-load 'mu4e
-  (add-to-list 'mu4e-marks
-               '(offload
-                 :char ("K" . "⇣")
-                 :prompt "Keep locally, remove from Gmail"
-                 :show-target (lambda (_target) "local archive")
-                 :action gmail-offload--mu4e-action))
-  (advice-add 'mu4e-mark-execute-all :around #'gmail-offload--mu4e-execute)
-  (define-key mu4e-headers-mode-map (kbd "K") #'gmail-offload/mu4e-mark)
+  (add-to-list
+   'mu4e-marks
+   '(offload
+     :char ("K" . "⇣")
+     :prompt "Keep locally, remove from Gmail"
+     :show-target (lambda (_target) "local archive")
+     :action gmail-offload--mu4e-action))
+  (advice-add
+   'mu4e-mark-execute-all
+   :around #'gmail-offload--mu4e-execute)
+  (define-key
+   mu4e-headers-mode-map (kbd "K") #'gmail-offload/mu4e-mark)
   (define-key mu4e-view-mode-map (kbd "K") #'gmail-offload/mu4e-mark))
 
 ;;;; notmuch
@@ -126,9 +142,10 @@ Without it they stay in the Trash, recoverable, for 30 days."
 (defun gmail-offload--notmuch-files (query)
   "Synced Gmail files of the messages matching QUERY."
   ;; notmuch may lag behind renames by mu4e/mbsync: keep files that exist
-  (seq-filter #'file-exists-p
-              (gmail-offload--gmail-files
-               (process-lines "notmuch" "search" "--output=files" query))))
+  (seq-filter
+   #'file-exists-p
+   (gmail-offload--gmail-files
+    (process-lines "notmuch" "search" "--output=files" query))))
 
 (defun gmail-offload/notmuch (purge)
   "Keep the message (show) or threads (search) locally, remove them from Gmail.
@@ -143,27 +160,37 @@ With a prefix argument PURGE, also expunge them from Gmail's Trash."
                                (region-beginning) (region-end))
                             (list (notmuch-search-find-thread-id)))
                           " or "))
-            (_ (user-error "Not in a notmuch show or search buffer"))))
+            (_
+             (user-error "Not in a notmuch show or search buffer"))))
          (files (gmail-offload--notmuch-files query))
          (buf (current-buffer)))
     (cond
-     ((null files) (message "gmail-offload: no Gmail copy to offload"))
-     ((y-or-n-p (format "Keep %d file(s) locally and %s them on Gmail? "
-                        (length files) (if purge "PURGE" "trash")))
+     ((null files)
+      (message "gmail-offload: no Gmail copy to offload"))
+     ((y-or-n-p
+       (format "Keep %d file(s) locally and %s them on Gmail? "
+               (length files)
+               (if purge
+                   "PURGE"
+                 "trash")))
       (gmail-offload--run
        files purge
        (lambda (_ok)
          (make-process
-          :name "notmuch-new" :command '("notmuch" "new" "--quiet")
-          :sentinel (lambda (p _e)
-                      (unless (process-live-p p)
-                        (when (buffer-live-p buf)
-                          (with-current-buffer buf
-                            (notmuch-refresh-this-buffer))))))))))))
+          :name "notmuch-new"
+          :command '("notmuch" "new" "--quiet")
+          :sentinel
+          (lambda (p _e)
+            (unless (process-live-p p)
+              (when (buffer-live-p buf)
+                (with-current-buffer buf
+                  (notmuch-refresh-this-buffer))))))))))))
 
 (with-eval-after-load 'notmuch
-  (define-key notmuch-search-mode-map (kbd "K") #'gmail-offload/notmuch)
-  (define-key notmuch-show-mode-map (kbd "K") #'gmail-offload/notmuch))
+  (define-key
+   notmuch-search-mode-map (kbd "K") #'gmail-offload/notmuch)
+  (define-key
+   notmuch-show-mode-map (kbd "K") #'gmail-offload/notmuch))
 
 (provide 'gmail-offload)
 ;;; gmail-offload.el ends here

@@ -55,14 +55,22 @@ follows them all."
             (yas-reload-all))
           (message "Configuration reloaded"))
       (error
-       (message "Configuration reload failed: %s" (error-message-string err))
-       (rb/config--notify "Emacs: configuration reload failed"
-                          (error-message-string err))))))
+       (message "Configuration reload failed: %s"
+                (error-message-string err))
+       (rb/config--notify
+        "Emacs: configuration reload failed"
+        (error-message-string err))))))
 
 (defun rb/config--notify (summary body)
   "Desktop notification SUMMARY with BODY, if notify-send exists."
   (when (executable-find "notify-send")
-    (call-process "notify-send" nil 0 nil "--app-name=Emacs" summary body)))
+    (call-process "notify-send"
+                  nil
+                  0
+                  nil
+                  "--app-name=Emacs"
+                  summary
+                  body)))
 
 ;;;; Reload on change
 
@@ -77,9 +85,10 @@ follows them all."
   (let ((name (file-name-nondirectory file)))
     (or (member name rb/config-reload-files)
         (and (string-suffix-p ".el" name)
-             (string= (file-name-nondirectory
-                       (directory-file-name (file-name-directory file)))
-                      "mylibs")))))
+             (string=
+              (file-name-nondirectory
+               (directory-file-name (file-name-directory file)))
+              "mylibs")))))
 
 (defun rb/config--on-change (event)
   "Schedule a reload when EVENT touches a configuration file."
@@ -91,7 +100,8 @@ follows them all."
       (when (timerp rb/config--reload-timer)
         (cancel-timer rb/config--reload-timer))
       (setq rb/config--reload-timer
-            (run-with-timer rb/config-reload-delay nil #'rb/config-reload)))))
+            (run-with-timer
+             rb/config-reload-delay nil #'rb/config-reload)))))
 
 (defun rb/config--unwatch ()
   (mapc #'file-notify-rm-watch rb/config--watches)
@@ -101,12 +111,16 @@ follows them all."
 ;; rename), and a watch on the file itself would die with the old inode.
 (define-minor-mode rb/config-auto-reload-mode
   "Reload the configuration when one of its files changes on disk."
-  :global t
+  :global
+  t
   (rb/config--unwatch)
   (when rb/config-auto-reload-mode
-    (dolist (dir (list user-emacs-directory
-                       (expand-file-name "mylibs" user-emacs-directory)))
-      (push (file-notify-add-watch dir '(change) #'rb/config--on-change)
+    (dolist (dir
+             (list
+              user-emacs-directory
+              (expand-file-name "mylibs" user-emacs-directory)))
+      (push (file-notify-add-watch
+             dir '(change) #'rb/config--on-change)
             rb/config--watches))))
 
 ;;;; After a home-manager switch
@@ -117,13 +131,16 @@ Returns \"same\" when this Emacs is that one (nothing to do: package set
 unchanged), \"restart\" when it differs and no client frame is open, and
 \"busy\" when it differs while frames are open, after telling the user."
   (cond
-   ((string= (file-name-as-directory new-bin-directory)
-             (file-name-as-directory invocation-directory))
+   ((string=
+     (file-name-as-directory new-bin-directory)
+     (file-name-as-directory invocation-directory))
     "same")
    ((seq-some (lambda (f) (frame-parameter f 'client)) (frame-list))
-    (message "Emacs packages changed: restart the daemon when convenient")
+    (message
+     "Emacs packages changed: restart the daemon when convenient")
     "busy")
-   (t "restart")))
+   (t
+    "restart")))
 
 ;; Loaded from init.el on every start and every reload: switching the mode
 ;; on again only replaces the watches.

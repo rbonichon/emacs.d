@@ -56,7 +56,11 @@ CONTEXT-LINES defaults to 3 if not specified."
       (error "org-directory is not set"))
     (unless (file-directory-p org-directory)
       (error "Org directory does not exist: %s" org-directory))
-    (rg pattern "*.org" org-directory (list (format "--context=%d" context)))))
+    (rg
+     pattern
+     "*.org"
+     org-directory
+     (list (format "--context=%d" context)))))
 
 ;; Optional: Add keybindings
 ;; (global-set-key (kbd "C-c s o") 'org-rg-search)

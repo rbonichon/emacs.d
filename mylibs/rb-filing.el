@@ -58,10 +58,12 @@
   :type 'directory)
 
 (defcustom rb-filing-rules
-  '((:name "TVA (loopless)"
+  '((:name
+     "TVA (loopless)"
      :regexp "\\`TVA_\\([0-9]\\{2\\}\\)-\\([0-9]\\{4\\}\\)_loopless\\.pdf\\'"
      :destination "~/loopless/accounting/\\2/tva")
-    (:name "Books"
+    (:name
+     "Books"
      :regexp "\\.epub\\'"
      :destination rb-filing-book-directory
      :rename rb-filing-book-name))
@@ -75,17 +77,21 @@ See the commentary at the top of rb-filing.el for the plist keys."
 
 (defcustom rb-filing-on-conflict 'ask
   "What to do when the destination file already exists, interactively."
-  :type '(choice (const :tag "Ask" ask)
-                 (const :tag "Skip the file" skip)
-                 (const :tag "Overwrite" overwrite)
-                 (const :tag "Add a numeric suffix" unique)))
+  :type
+  '(choice
+    (const :tag "Ask" ask)
+    (const :tag "Skip the file" skip)
+    (const :tag "Overwrite" overwrite)
+    (const :tag "Add a numeric suffix" unique)))
 
 (defcustom rb-filing-sweep-on-conflict 'unique
   "Like `rb-filing-on-conflict', but for the unattended sweep.
 `ask' is not honoured here: a timer must never block on a prompt."
-  :type '(choice (const :tag "Skip the file" skip)
-                 (const :tag "Overwrite" overwrite)
-                 (const :tag "Add a numeric suffix" unique)))
+  :type
+  '(choice
+    (const :tag "Skip the file" skip)
+    (const :tag "Overwrite" overwrite)
+    (const :tag "Add a numeric suffix" unique)))
 
 (defcustom rb-filing-watch-directories '("~/Downloads")
   "Directories swept by `rb-filing-sweep' when called without arguments."
@@ -128,38 +134,57 @@ The result is the list of \\0 .. \\9, or nil when RULE does not apply."
 
 (defun rb-filing--expand (template groups)
   "Replace \\1 .. \\9 in TEMPLATE with the corresponding GROUPS."
-  (replace-regexp-in-string
-   "\\\\\\([0-9]\\)"
-   (lambda (reference)
-     (or (nth (string-to-number (substring reference 1)) groups) ""))
-   template t t))
+  (replace-regexp-in-string "\\\\\\([0-9]\\)"
+                            (lambda (reference)
+                              (or (nth
+                                   (string-to-number
+                                    (substring reference 1))
+                                   groups)
+                                  ""))
+                            template
+                            t t))
 
 (defun rb-filing-plan (file)
   "Return how FILE should be filed, or nil if no rule matches.
 The plan is a plist with :file, :rule, :directory and :target."
   (cl-loop
-   for rule in rb-filing-rules
-   for groups = (rb-filing--groups rule file)
-   when groups
-   return (let* ((destination (plist-get rule :destination))
-                 (directory (file-name-as-directory
-                             (expand-file-name
-                              (cond
-                               ((functionp destination)
-                                (funcall destination file))
-                               ((stringp destination)
-                                (rb-filing--expand destination groups))
-                               (t (error "Rule %S has no usable :destination"
-                                         (or (plist-get rule :name) rule)))))))
-                 (rename (plist-get rule :rename)))
-            (list :file (expand-file-name file)
-                  :rule rule
-                  :directory directory
-                  :target (expand-file-name
-                           (cond ((functionp rename) (funcall rename file))
-                                 (rename (rb-filing--expand rename groups))
-                                 (t (file-name-nondirectory file)))
-                           directory)))))
+   for
+   rule
+   in
+   rb-filing-rules
+   for
+   groups
+   =
+   (rb-filing--groups rule file)
+   when
+   groups
+   return
+   (let* ((destination (plist-get rule :destination))
+          (directory
+           (file-name-as-directory
+            (expand-file-name
+             (cond
+              ((functionp destination)
+               (funcall destination file))
+              ((stringp destination)
+               (rb-filing--expand destination groups))
+              (t
+               (error "Rule %S has no usable :destination"
+                      (or (plist-get rule :name) rule)))))))
+          (rename (plist-get rule :rename)))
+     (list
+      :file (expand-file-name file)
+      :rule rule
+      :directory directory
+      :target
+      (expand-file-name (cond
+                         ((functionp rename)
+                          (funcall rename file))
+                         (rename
+                          (rb-filing--expand rename groups))
+                         (t
+                          (file-name-nondirectory file)))
+                        directory)))))
 
 (defun rb-filing-destination (file)
   "Return the directory FILE should be filed into, or nil."
@@ -178,7 +203,10 @@ The plan is a plist with :file, :rule, :directory and :target."
            candidate)
       (while (file-exists-p
               (setq candidate
-                    (expand-file-name (format "%s-%d%s" base n extension)
+                    (expand-file-name (format "%s-%d%s"
+                                              base
+                                              n
+                                              extension)
                                       directory)))
         (setq n (1+ n)))
       candidate)))
@@ -186,20 +214,25 @@ The plan is a plist with :file, :rule, :directory and :target."
 (defun rb-filing--resolve-conflict (target conflict)
   "Return the name to write to for TARGET under the CONFLICT policy, or nil."
   (cond
-   ((not (file-exists-p target)) target)
-   ((eq conflict 'overwrite) target)
-   ((eq conflict 'unique) (rb-filing--unique-name target))
+   ((not (file-exists-p target))
+    target)
+   ((eq conflict 'overwrite)
+    target)
+   ((eq conflict 'unique)
+    (rb-filing--unique-name target))
    ((eq conflict 'ask)
-    (and (y-or-n-p (format "%s already exists.  Overwrite? " target)) target))))
+    (and (y-or-n-p (format "%s already exists.  Overwrite? " target))
+         target))))
 
 (defun rb-filing--log (fmt &rest args)
   "Append FMT applied to ARGS to the filing log buffer."
   (with-current-buffer (get-buffer-create rb-filing-log-buffer-name)
     (save-excursion
       (goto-char (point-max))
-      (insert (format-time-string "[%F %T] ")
-              (apply #'format fmt args)
-              "\n"))))
+      (insert
+       (format-time-string "[%F %T] ")
+       (apply #'format fmt args)
+       "\n"))))
 
 (defun rb-filing-apply (file &optional dry-run conflict)
   "File FILE according to `rb-filing-rules'.
@@ -210,64 +243,103 @@ relevant, :target and :rule.  :status is one of `filed', `would-file',
   (let* ((file (expand-file-name file))
          (plan (rb-filing-plan file)))
     (cond
-     ((null plan) (list :file file :status 'unmatched))
+     ((null plan)
+      (list :file file :status 'unmatched))
      ((file-equal-p file (plist-get plan :target))
-      (list :file file :status 'in-place :rule (plist-get plan :rule)))
+      (list
+       :file file
+       :status 'in-place
+       :rule (plist-get plan :rule)))
      (t
-      (let* ((rule (plist-get plan :rule))
-             (name (or (plist-get rule :name) (plist-get rule :regexp)))
-             (target (rb-filing--resolve-conflict
-                      (plist-get plan :target)
-                      ;; A dry run reports a conflict, it never asks about one.
-                      (if dry-run
-                          (if (eq conflict 'overwrite) 'overwrite 'skip)
-                        (or conflict rb-filing-on-conflict)))))
+      (let*
+          ((rule (plist-get plan :rule))
+           (name (or (plist-get rule :name) (plist-get rule :regexp)))
+           (target
+            (rb-filing--resolve-conflict
+             (plist-get plan :target)
+             ;; A dry run reports a conflict, it never asks about one.
+             (if dry-run
+                 (if (eq conflict 'overwrite)
+                     'overwrite
+                   'skip)
+               (or conflict rb-filing-on-conflict)))))
         (cond
          ((null target)
-          (rb-filing--log "skip   %s (%s exists)" file (plist-get plan :target))
-          (list :file file :status 'skipped :rule rule
-                :target (plist-get plan :target)))
+          (rb-filing--log "skip   %s (%s exists)"
+                          file
+                          (plist-get plan :target))
+          (list
+           :file file
+           :status 'skipped
+           :rule rule
+           :target (plist-get plan :target)))
          (dry-run
           (rb-filing--log "would  %s -> %s [%s]" file target name)
-          (list :file file :status 'would-file :rule rule :target target))
+          (list
+           :file file
+           :status 'would-file
+           :rule rule
+           :target target))
          (t
           (condition-case err
               (progn
                 (make-directory (plist-get plan :directory) t)
                 (rename-file file target t)
-                (rb-filing--log "file   %s -> %s [%s]" file target name)
+                (rb-filing--log "file   %s -> %s [%s]"
+                                file
+                                target
+                                name)
                 (run-hook-with-args 'rb-filing-after-file-functions
-                                    file target rule)
-                (list :file file :status 'filed :rule rule :target target))
+                                    file
+                                    target
+                                    rule)
+                (list
+                 :file file
+                 :status 'filed
+                 :rule rule
+                 :target target))
             (error
-             (rb-filing--log "error  %s: %s" file (error-message-string err))
-             (list :file file :status 'error :rule rule
-                   :error (error-message-string err)))))))))))
+             (rb-filing--log "error  %s: %s"
+                             file
+                             (error-message-string err))
+             (list
+              :file file
+              :status 'error
+              :rule rule
+              :error (error-message-string err)))))))))))
 
 (defun rb-filing--summarize (results &optional dry-run)
   "Return a one line summary of RESULTS, a list of `rb-filing-apply' plists.
 DRY-RUN only changes the wording."
-  (cl-flet ((tally (&rest statuses)
-              (cl-count-if (lambda (result)
-                             (memq (plist-get result :status) statuses))
-                           results)))
-    (format "%s %d, unmatched %d, skipped %d, errors %d"
-            (if dry-run "would file" "filed")
-            (tally 'filed 'would-file)
-            (tally 'unmatched)
-            (tally 'skipped 'in-place)
-            (tally 'error))))
+  (cl-flet
+   ((tally
+     (&rest statuses)
+     (cl-count-if
+      (lambda (result)
+        (memq (plist-get result :status) statuses))
+      results)))
+   (format "%s %d, unmatched %d, skipped %d, errors %d"
+           (if dry-run
+               "would file"
+             "filed")
+           (tally 'filed 'would-file)
+           (tally 'unmatched)
+           (tally 'skipped 'in-place)
+           (tally 'error))))
 
 ;;; Sweeping directories
 
 (defun rb-filing--sweepable-p (file)
   "Return non-nil when FILE is a regular, settled, non-ignored file."
   (and (file-regular-p file)
-       (not (string-match-p rb-filing-ignore-regexp
-                            (file-name-nondirectory file)))
+       (not
+        (string-match-p
+         rb-filing-ignore-regexp (file-name-nondirectory file)))
        (or (null rb-filing-min-age)
-           (> (float-time (time-since (file-attribute-modification-time
-                                       (file-attributes file))))
+           (> (float-time
+               (time-since
+                (file-attribute-modification-time
+                 (file-attributes file))))
               rb-filing-min-age))))
 
 ;;;###autoload
@@ -281,22 +353,34 @@ CONFLICT overrides `rb-filing-sweep-on-conflict'.  Return the results."
          (conflict (or conflict rb-filing-sweep-on-conflict))
          (results
           (cl-loop
-           for directory in directories
-           when (file-directory-p (expand-file-name directory))
-           append (cl-loop
-                   for file in (directory-files (expand-file-name directory) t)
-                   when (rb-filing--sweepable-p file)
-                   collect (rb-filing-apply file dry-run conflict)))))
+           for
+           directory
+           in
+           directories
+           when
+           (file-directory-p (expand-file-name directory))
+           append
+           (cl-loop
+            for
+            file
+            in
+            (directory-files (expand-file-name directory) t)
+            when
+            (rb-filing--sweepable-p file)
+            collect
+            (rb-filing-apply file dry-run conflict)))))
     (when (called-interactively-p 'interactive)
-      (message "rb-filing: %s" (rb-filing--summarize results dry-run)))
+      (message "rb-filing: %s"
+               (rb-filing--summarize results dry-run)))
     results))
 
 (defun rb-filing--sweep-quietly ()
   "Sweep, and only speak up when something actually moved or broke."
-  (let ((moved (cl-remove-if-not
-                (lambda (result)
-                  (memq (plist-get result :status) '(filed error)))
-                (rb-filing-sweep))))
+  (let ((moved
+         (cl-remove-if-not
+          (lambda (result)
+            (memq (plist-get result :status) '(filed error)))
+          (rb-filing-sweep))))
     (when moved
       (message "rb-filing: %s" (rb-filing--summarize moved)))))
 
@@ -308,14 +392,17 @@ CONFLICT overrides `rb-filing-sweep-on-conflict'.  Return the results."
 ;;;###autoload
 (define-minor-mode rb-filing-auto-mode
   "Sweep `rb-filing-watch-directories' every `rb-filing-sweep-interval' seconds."
-  :global t
+  :global
+  t
   (when (timerp rb-filing--timer)
     (cancel-timer rb-filing--timer)
     (setq rb-filing--timer nil))
   (when rb-filing-auto-mode
     (setq rb-filing--timer
-          (run-with-timer rb-filing-sweep-interval rb-filing-sweep-interval
-                          #'rb-filing--sweep-quietly))))
+          (run-with-timer
+           rb-filing-sweep-interval
+           rb-filing-sweep-interval
+           #'rb-filing--sweep-quietly))))
 
 (defvar rb-filing--watches nil
   "File notification descriptors used by `rb-filing-watch-mode'.")
@@ -331,15 +418,18 @@ CONFLICT overrides `rb-filing-sweep-on-conflict'.  Return the results."
     ;; One second past `rb-filing-min-age', so the file the event is about
     ;; is old enough for `rb-filing--sweepable-p' when the sweep gets there.
     (setq rb-filing--watch-timer
-          (run-with-timer (1+ (or rb-filing-min-age 0)) nil
-                          #'rb-filing--sweep-quietly))))
+          (run-with-timer
+           (1+ (or rb-filing-min-age 0))
+           nil
+           #'rb-filing--sweep-quietly))))
 
 ;;;###autoload
 (define-minor-mode rb-filing-watch-mode
   "Sweep `rb-filing-watch-directories' whenever one of them changes.
 An event driven alternative to `rb-filing-auto-mode'.  Turn it off and on
 again after changing `rb-filing-watch-directories'."
-  :global t
+  :global
+  t
   (mapc #'file-notify-rm-watch rb-filing--watches)
   (setq rb-filing--watches nil)
   (when (timerp rb-filing--watch-timer)
@@ -349,8 +439,8 @@ again after changing `rb-filing-watch-directories'."
     (dolist (directory rb-filing-watch-directories)
       (let ((directory (expand-file-name directory)))
         (when (file-directory-p directory)
-          (push (file-notify-add-watch directory '(change)
-                                       #'rb-filing--watch-callback)
+          (push (file-notify-add-watch
+                 directory '(change) #'rb-filing--watch-callback)
                 rb-filing--watches))))))
 
 ;;; Books
@@ -369,14 +459,21 @@ dropped, runs of whitespace and underscores become a single underscore,
 and the whole name is downcased."
   (let* ((stem (file-name-base file))
          (cut (string-search " --" stem))
-         (stem (replace-regexp-in-string
-                "[,;:]" ""
-                (replace-regexp-in-string
-                 "([^)]*)" "" (if cut (substring stem 0 cut) stem)))))
-    (downcase (concat (replace-regexp-in-string
-                       "[_[:space:]]+" "_"
-                       (string-trim stem "[_[:space:]]+" "[_[:space:]]+"))
-                      (file-name-extension file t)))))
+         (stem
+          (replace-regexp-in-string
+           "[,;:]" ""
+           (replace-regexp-in-string
+            "([^)]*)" ""
+            (if cut
+                (substring stem 0 cut)
+              stem)))))
+    (downcase
+     (concat
+      (replace-regexp-in-string
+       "[_[:space:]]+"
+       "_"
+       (string-trim stem "[_[:space:]]+" "[_[:space:]]+"))
+      (file-name-extension file t)))))
 
 ;;; Dired
 
@@ -388,10 +485,12 @@ The destination and the renaming of the Books recipe, minus its
 DRY-RUN, or interactively with a prefix argument, only report what would
 be done."
   (interactive "P" dired-mode)
-  (let ((rb-filing-rules '((:name "Books (by hand)"
-                            :regexp ""
-                            :destination rb-filing-book-directory
-                            :rename rb-filing-book-name))))
+  (let ((rb-filing-rules
+         '((:name
+            "Books (by hand)"
+            :regexp ""
+            :destination rb-filing-book-directory
+            :rename rb-filing-book-name))))
     (rb-filing-dired-do-file dry-run)))
 
 ;;;###autoload
@@ -400,10 +499,15 @@ be done."
 With DRY-RUN, or interactively with a prefix argument, only report what
 would be done."
   (interactive "P" dired-mode)
-  (let ((results (mapcar (lambda (file) (rb-filing-apply file dry-run))
-                         (dired-get-marked-files))))
-    (when (cl-some (lambda (result) (eq (plist-get result :status) 'filed))
-                   results)
+  (let ((results
+         (mapcar
+          (lambda (file)
+            (rb-filing-apply file dry-run))
+          (dired-get-marked-files))))
+    (when (cl-some
+           (lambda (result)
+             (eq (plist-get result :status) 'filed))
+           results)
       (revert-buffer))
     (message "rb-filing: %s" (rb-filing--summarize results dry-run))
     results))
@@ -415,13 +519,16 @@ That means every file matches a rule, they share a destination, and a
   (let ((plans (mapcar #'rb-filing-plan files)))
     (and plans
          (cl-every #'identity plans)
-         (null (cdr (delete-dups (mapcar (lambda (plan)
-                                           (plist-get plan :directory))
-                                         plans))))
+         (null
+          (cdr
+           (delete-dups
+            (mapcar
+             (lambda (plan) (plist-get plan :directory)) plans))))
          (or (null (cdr plans))
-             (cl-notany (lambda (plan)
-                          (plist-get (plist-get plan :rule) :rename))
-                        plans))
+             (cl-notany
+              (lambda (plan)
+                (plist-get (plist-get plan :rule) :rename))
+              plans))
          plans)))
 
 (defun rb-filing-shell-command-guess (commands files)
@@ -434,31 +541,37 @@ input, which would turn `mv -i' into a refusal."
     (if (null plans)
         commands
       (let* ((directory (plist-get (car plans) :directory))
-             (target (if (plist-get (plist-get (car plans) :rule) :rename)
-                         (plist-get (car plans) :target)
-                       directory)))
-        (cons (format "mkdir -p %s && mv -n -- ? %s"
-                      (shell-quote-argument (directory-file-name directory))
-                      (shell-quote-argument target))
-              commands)))))
+             (target
+              (if (plist-get (plist-get (car plans) :rule) :rename)
+                  (plist-get (car plans) :target)
+                directory)))
+        (cons
+         (format "mkdir -p %s && mv -n -- ? %s"
+                 (shell-quote-argument
+                  (directory-file-name directory))
+                 (shell-quote-argument target))
+         commands)))))
 
 (defun rb-filing-dwim-target-directories ()
   "Return the directories `R' should offer, the recipe destination first.
 A `dired-dwim-target' value.  The recipe only applies when every file the
 command acts on agrees, so that marking unrelated files cannot inherit
 one recipe; the stock guess stays behind it in the future history."
-  (append (let ((plans (rb-filing--shared-plans
-                        (ignore-errors
-                          (dired-get-marked-files nil current-prefix-arg)))))
-            (and plans (list (plist-get (car plans) :directory))))
-          (dired-dwim-target-next)))
+  (append
+   (let ((plans
+          (rb-filing--shared-plans
+           (ignore-errors
+             (dired-get-marked-files nil current-prefix-arg)))))
+     (and plans (list (plist-get (car plans) :directory))))
+   (dired-dwim-target-next)))
 
 ;;;###autoload
 (defun rb-filing-setup ()
   "Teach Dired's `!' to offer the filing command as its first guess."
   (with-eval-after-load 'dired-aux
-    (add-to-list 'shell-command-guess-functions
-                 #'rb-filing-shell-command-guess t)))
+    (add-to-list
+     'shell-command-guess-functions #'rb-filing-shell-command-guess
+     t)))
 
 (provide 'rb-filing)
 ;;; rb-filing.el ends here

@@ -57,19 +57,28 @@ When nil, `nixcfg-current-host' derives it from the running machine."
   "Program used for flake operations (update, eval)."
   :type 'string)
 
-(defcustom nixcfg-privileged-actions '("switch" "boot" "test" "dry-activate")
+(defcustom nixcfg-privileged-actions
+  '("switch" "boot" "test" "dry-activate")
   "Rebuild actions that must run through `sudo'."
   :type '(repeat string))
 
 (defconst nixcfg-rebuild-actions
-  '("build" "switch" "boot" "test" "dry-build" "dry-activate" "build-vm")
+  '("build"
+    "switch"
+    "boot"
+    "test"
+    "dry-build"
+    "dry-activate"
+    "build-vm")
   "Actions accepted by `nixcfg-rebuild'.")
 
 ;;; Locating things
 
 (defun nixcfg--dir ()
   "Return `nixcfg-directory' as an existing absolute directory name."
-  (let ((dir (file-name-as-directory (expand-file-name nixcfg-directory))))
+  (let ((dir
+         (file-name-as-directory
+          (expand-file-name nixcfg-directory))))
     (unless (file-directory-p dir)
       (user-error "No such nix configuration directory: %s" dir))
     dir))
@@ -78,16 +87,17 @@ When nil, `nixcfg-current-host' derives it from the running machine."
   "Return the host name the flake commands default to.
 `nixcfg-host' when set, otherwise the short name of this machine (what
 the justfile computes with `hostname')."
-  (or nixcfg-host
-      (car (split-string (system-name) "\\." t))))
+  (or nixcfg-host (car (split-string (system-name) "\\." t))))
 
 (defun nixcfg-hosts ()
   "Return the host names declared under `nixcfg-directory'/hosts."
   (let ((hosts (expand-file-name "hosts" (nixcfg--dir))))
     (when (file-directory-p hosts)
-      (seq-filter (lambda (name)
-                    (file-directory-p (expand-file-name name hosts)))
-                  (directory-files hosts nil directory-files-no-dot-files-regexp)))))
+      (seq-filter
+       (lambda (name)
+         (file-directory-p (expand-file-name name hosts)))
+       (directory-files hosts
+                        nil directory-files-no-dot-files-regexp)))))
 
 (defun nixcfg-inputs ()
   "Return the flake's direct inputs, read from flake.lock."
@@ -98,15 +108,17 @@ the justfile computes with `hostname')."
         (let* ((json (json-parse-buffer :object-type 'alist))
                (root (alist-get 'root (alist-get 'nodes json)))
                (inputs (alist-get 'inputs root)))
-          (mapcar (lambda (cell) (symbol-name (car cell))) inputs))))))
+          (mapcar
+           (lambda (cell) (symbol-name (car cell))) inputs))))))
 
 ;;; Reading arguments
 
 (defun nixcfg-read-host ()
   "Prompt for a host, defaulting to `nixcfg-current-host'."
   (let ((default (nixcfg-current-host)))
-    (completing-read (format "Host (default %s): " default)
-                     (nixcfg-hosts) nil nil nil nil default)))
+    (completing-read
+     (format "Host (default %s): " default) (nixcfg-hosts)
+     nil nil nil nil default)))
 
 (defun nixcfg-read-inputs ()
   "Prompt for flake inputs to update; empty answer means all of them."
@@ -115,7 +127,8 @@ the justfile computes with `hostname')."
 
 (defun nixcfg--arg-host ()
   "Host argument for an interactive spec: prompt only under a prefix argument."
-  (when current-prefix-arg (nixcfg-read-host)))
+  (when current-prefix-arg
+    (nixcfg-read-host)))
 
 ;;; Running
 
@@ -125,8 +138,9 @@ The buffer runs `comint-mode' so that interactive prompts (typically
 `sudo' asking for a password) work.  Returns the compilation buffer."
   (let ((default-directory (nixcfg--dir)))
     (message "nixcfg: %s (in %s)" command default-directory)
-    (compilation-start command t
-                       (lambda (_mode) (format "*nixcfg %s*" label)))))
+    (compilation-start
+     command t
+     (lambda (_mode) (format "*nixcfg %s*" label)))))
 
 (defun nixcfg-flake-ref (&optional host)
   "Return the flake reference for HOST (`nixcfg-current-host' when nil).
@@ -140,11 +154,15 @@ Relative to `nixcfg-directory', which is where commands are run."
   "Update the flake inputs of `nixcfg-directory'.
 INPUTS is a list of input names; nil updates every input.
 Interactively, a prefix argument prompts for the inputs to update."
-  (interactive (list (when current-prefix-arg (nixcfg-read-inputs))))
-  (nixcfg-run "update"
-              (string-join (cons (format "%s flake update" nixcfg-nix)
-                                 (mapcar #'shell-quote-argument inputs))
-                           " ")))
+  (interactive (list
+                (when current-prefix-arg
+                  (nixcfg-read-inputs))))
+  (nixcfg-run
+   "update"
+   (string-join (cons
+                 (format "%s flake update" nixcfg-nix)
+                 (mapcar #'shell-quote-argument inputs))
+                " ")))
 
 ;;;###autoload
 (defun nixcfg-rebuild (action &optional host)
@@ -152,14 +170,19 @@ Interactively, a prefix argument prompts for the inputs to update."
 ACTION is one of `nixcfg-rebuild-actions'; those listed in
 `nixcfg-privileged-actions' are run under `sudo'.  HOST defaults to
 `nixcfg-current-host'.  Interactively, prompt for both."
-  (interactive (list (completing-read "Action: " nixcfg-rebuild-actions nil t)
-                     (nixcfg-read-host)))
-  (nixcfg-run action
-              (format "%s%s %s --flake %s"
-                      (if (member action nixcfg-privileged-actions) "sudo " "")
-                      nixcfg-nixos-rebuild
-                      action
-                      (shell-quote-argument (nixcfg-flake-ref host)))))
+  (interactive (list
+                (completing-read "Action: " nixcfg-rebuild-actions
+                                 nil t)
+                (nixcfg-read-host)))
+  (nixcfg-run
+   action
+   (format "%s%s %s --flake %s"
+           (if (member action nixcfg-privileged-actions)
+               "sudo "
+             "")
+           nixcfg-nixos-rebuild
+           action
+           (shell-quote-argument (nixcfg-flake-ref host)))))
 
 ;;;###autoload
 (defun nixcfg-build (&optional host)
@@ -180,12 +203,15 @@ HOST defaults to `nixcfg-current-host'; a prefix argument prompts for it."
   "Evaluate HOST's system derivation without building it.
 HOST defaults to `nixcfg-current-host'; a prefix argument prompts for it."
   (interactive (list (nixcfg--arg-host)))
-  (nixcfg-run "eval"
-              (format "%s eval --raw %s"
-                      nixcfg-nix
-                      (shell-quote-argument
-                       (format ".#nixosConfigurations.%s.config.system.build.toplevel.drvPath"
-                               (or host (nixcfg-current-host)))))))
+  (nixcfg-run
+   "eval"
+   (format
+    "%s eval --raw %s"
+    nixcfg-nix
+    (shell-quote-argument
+     (format
+      ".#nixosConfigurations.%s.config.system.build.toplevel.drvPath"
+      (or host (nixcfg-current-host)))))))
 
 ;;; Eshell commands
 ;; Defined as `eshell/NAME' functions rather than aliases so they are available

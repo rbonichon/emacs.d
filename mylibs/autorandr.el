@@ -2,8 +2,7 @@
 ;; Thin wrapper over autorandr command
 
 (defun autorandr-timestamp ()
-  (format-time-string
-   "%Y-%m-%dT%H:%M:%S"))
+  (format-time-string "%Y-%m-%dT%H:%M:%S"))
 
 (defun run-autorandr (args)
   "Call autorandr command with argument ARGS. Arguments must all be
@@ -14,44 +13,30 @@ strings."
          ;; derive name from command using the first word
          (procname "autorandr")
          (cmd "autorandr"))
-    (with-current-buffer
-        buf
+    (with-current-buffer buf
       (erase-buffer)
       (insert
-       (format
-        "* Command \"%s\" started at %s *"
-        (string-join
-         (cons cmd args)
-         " ")
-        (autorandr-timestamp))))
+       (format "* Command \"%s\" started at %s *"
+               (string-join (cons cmd args) " ")
+               (autorandr-timestamp))))
     (eval
-     (append
-      `(start-process
-        ,procname
-        ,buffer-name
-        ,cmd)
-      args))))
+     (append `(start-process ,procname ,buffer-name ,cmd) args))))
 
 (defun autorandr--configurations ()
   "Retrieve the list of configurations from autorandr.
 
 This uses autorandr --list.
 "
-  (split-string (shell-command-to-string "autorandr --list") "\n" t)
-  )
+  (split-string (shell-command-to-string "autorandr --list") "\n" t))
 
 (defun autorandr--read-configuration ()
   (let ((collection (autorandr--configurations)))
-    (completing-read
-      "Autorandr configuration: "
-      collection)))
+    (completing-read "Autorandr configuration: " collection)))
 
 (defun autorandr--apply-configuration (arg &optional c)
-  (let* ((conf (or c
-                   (autorandr--read-configuration)))
+  (let* ((conf (or c (autorandr--read-configuration)))
          (params `(,arg ,conf)))
-    (run-autorandr params)
-    ))
+    (run-autorandr params)))
 
 (defun autorandr (&optional c)
   "docstring"

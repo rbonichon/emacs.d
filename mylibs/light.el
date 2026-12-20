@@ -2,8 +2,7 @@
 ;; Thin wrapper over the light command 
 
 (defun light-timestamp ()
-  (format-time-string
-   "%Y-%m-%dT%H:%M:%S"))
+  (format-time-string "%Y-%m-%dT%H:%M:%S"))
 
 (defun light (args)
   "Call light command with argument ARGS. Arguments must all be
@@ -14,37 +13,25 @@ strings."
          ;; derive name from command using the first word
          (procname "light")
          (cmd "light"))
-    (with-current-buffer
-        buf
+    (with-current-buffer buf
       (erase-buffer)
       (insert
-       (format
-        "* Command \"%s\" started at %s *"
-        (string-join
-         (cons cmd args)
-         " ")
-        (light-timestamp))))
+       (format "* Command \"%s\" started at %s *"
+               (string-join (cons cmd args) " ")
+               (light-timestamp))))
     (eval
-     (append
-      `(start-process
-        ,procname
-        ,buffer-name
-        ,cmd)
-      args))))
+     (append `(start-process ,procname ,buffer-name ,cmd) args))))
 
 (defvar light-increments (list 5 10 20 50)
   "Increments for light command")
 
 (defun light--read-increment ()
   (string-to-number
-   (completing-read
-    "Light increment: "
-    light-increments)))
+   (completing-read "Light increment: " light-increments)))
 
 (defun light--apply-increment (arg &optional n)
   (let ((n (or n (light--read-increment))))
-    (light
-     `(,arg ,(number-to-string n)))))
+    (light `(,arg ,(number-to-string n)))))
 
 (defun light-inc (&optional n)
   "docstring"

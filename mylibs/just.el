@@ -24,7 +24,9 @@ If called interactively, displays the targets in the minibuffer."
         (goto-char (point-min))
         ;; Match lines that define targets: "target-name:" or "target-name arg:"
         ;; Ignore lines starting with # (comments), @ (recipe prefix), or whitespace
-        (while (re-search-forward "^\\([a-zA-Z0-9_-]+\\)\\(\\s-+[^:]*\\)?:" nil t)
+        (while (re-search-forward
+                "^\\([a-zA-Z0-9_-]+\\)\\(\\s-+[^:]*\\)?:"
+                nil t)
           (let ((target (match-string-no-properties 1)))
             (unless (member target targets)
               (push target targets)))))
@@ -38,8 +40,9 @@ If called interactively, displays the targets in the minibuffer."
   "Run a just TARGET with completion.
 Prompts for a target from the justfile at project root and runs it
 using the compile command."
-  (interactive
-   (list (completing-read "Just target: " (just-get-targets) nil t)))
+  (interactive (list
+                (completing-read "Just target: " (just-get-targets)
+                                 nil t)))
   (let ((default-directory (rb--find-project-root)))
     (compile (format "just %s" target))))
 

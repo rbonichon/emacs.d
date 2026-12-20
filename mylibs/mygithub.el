@@ -3,34 +3,34 @@
 
 (defun get-resources (repo resource-type)
   "docstring"
-  (let* ((default-directory repo)
-         (author "@me")
-         (cmd (cond ((eq resource-type 'issue)
-                     (format
-                      "gh issue list -A %s --json state,number,title,url,updatedAt,body --search \"sort:updated-desc\""
-                      author))
-                    ((eq resource-type 'pr)
-                     (format
-                      "gh pr list -A @me -L 50 --json isDraft,state,number,title,url,updatedAt,body --search \"sort:updated-desc\""
-                      author))
-                    ((eq resource-type 'merged-pr)
-                     (format
-                      "gh pr list -A @me -L 50 --json number,title,url,updatedAt --search \"sort:updated-desc\" --state merged"
-                      author)
-                     )
-                    (t nil))))
+  (let*
+      ((default-directory repo)
+       (author "@me")
+       (cmd
+        (cond
+         ((eq resource-type 'issue)
+          (format
+           "gh issue list -A %s --json state,number,title,url,updatedAt,body --search \"sort:updated-desc\""
+           author))
+         ((eq resource-type 'pr)
+          (format
+           "gh pr list -A @me -L 50 --json isDraft,state,number,title,url,updatedAt,body --search \"sort:updated-desc\""
+           author))
+         ((eq resource-type 'merged-pr)
+          (format
+           "gh pr list -A @me -L 50 --json number,title,url,updatedAt --search \"sort:updated-desc\" --state merged"
+           author))
+         (t
+          nil))))
     (when cmd
-      (json-parse-string
-       (shell-command-to-string cmd)))))
+      (json-parse-string (shell-command-to-string cmd)))))
 
 (defun mygh-getprs (repo)
   "Return a vector of up to 50 pull requests ordered from newest to oldest"
-  (get-resources repo 'pr)
-  )
+  (get-resources repo 'pr))
 
 (defun mygh-get-issues (repo)
-  (get-resources repo 'issue)
-  )
+  (get-resources repo 'issue))
 
 (defun mygh-pp-resource-item-as-org (ndays item)
   "Extract relevant information from ITEM, typically an issue or
@@ -38,29 +38,21 @@ a pull request, and print it as a list element in org-mode."
   (let* ((url (gethash "url" item))
          (date (gethash "updatedAt" item))
          (number (gethash "number" item))
-         (title
-          (string-replace
-           "`"
-           "="
-           (gethash "title" item)))
+         (title (string-replace "`" "=" (gethash "title" item)))
          (state (gethash "state" item))
          (is-draft (gethash "isDraft" item))
-         (item-days (time-to-days
-                     (date-to-time date)))
-         (now (time-to-days
-               (date-to-time
-                (format-time-string "%FT%T%z"))))
+         (item-days (time-to-days (date-to-time date)))
+         (now
+          (time-to-days
+           (date-to-time (format-time-string "%FT%T%z"))))
          (elapsed-days (- now item-days)))
     (unless (> elapsed-days ndays)
       (insert
-       (format
-        "- %s[[%s][#%s %s]]\n %s\n %d days ago\n"
-        (if is-draft "DRAFT: " "")
-        url
-        number
-        title
-        state
-        elapsed-days)))))
+       (format "- %s[[%s][#%s %s]]\n %s\n %d days ago\n"
+               (if is-draft
+                   "DRAFT: "
+                 "")
+               url number title state elapsed-days)))))
 
 (defun array-emptyp (a)
   "docstring"
@@ -70,18 +62,17 @@ a pull request, and print it as a list element in org-mode."
   "Simple function to go to a given heading indicated by PATH.
 
 PATH is a list of headings in a parent/child relation."
-      (beginning-of-buffer)
-    (mapcar (lambda (it)
-              (progn (search-forward-regexp (concat "* " it))
-                     (org-narrow-to-subtree
-                      )
-                     ))
-            path)
-    ;; We're now at the subtree we want to update
-    (org-cut-subtree)
-    (org-insert-subheading 1)
-    (insert (car (reverse path)))
-  )
+  (beginning-of-buffer)
+  (mapcar
+   (lambda (it)
+     (progn
+       (search-forward-regexp (concat "* " it))
+       (org-narrow-to-subtree)))
+   path)
+  ;; We're now at the subtree we want to update
+  (org-cut-subtree)
+  (org-insert-subheading 1)
+  (insert (car (reverse path))))
 
 (defun mygh-update-o1-work ()
   "docstring"
@@ -100,9 +91,7 @@ PATH is a list of headings in a parent/child relation."
     (insert "O(1) issues")
     (org-set-tags ":work:o1:issues:")
     (mygh-get-ongoing-issues-as-org-headers o1-repositories)
-    (save-buffer)
-    )
-  )
+    (save-buffer)))
 
 
 (defun mygh-print-resources (ndays repos)
@@ -119,18 +108,17 @@ PATH is a list of headings in a parent/child relation."
        (insert "* =" repo "=\n\n")
        (when (array-emptyp merged-prs)
          (insert "** Merged PRsn\n")
-         (mapcar (lambda (it) (mygh-pp-resource-item-as-org ndays it)) merged-prs)
-         )
+         (mapcar
+          (lambda (it) (mygh-pp-resource-item-as-org ndays it))
+          merged-prs))
        ;; PRs
        (when (array-emptyp prs)
          (insert "** Current PRs\n\n")
          (mapcar
-          (lambda (it) (mygh-pp-resource-item-as-org ndays it))
-          prs))
+          (lambda (it) (mygh-pp-resource-item-as-org ndays it)) prs))
        ;; issues
        (when (array-emptyp issues)
-         (insert
-          "\n** Current Issues\n\n")
+         (insert "\n** Current Issues\n\n")
          (mapcar
           (lambda (it) (mygh-pp-resource-item-as-org ndays it))
           issues)))
@@ -138,23 +126,22 @@ PATH is a list of headings in a parent/child relation."
      )))
 
 
-(defvar o1-repositories '("~/mina/mina"
-                          "~/mina/proof-systems/"
-                          "~/mina/snarkyjs"
-                          "~/mina/snarkyjs-bindings")
-  "git repositories (local instances) of O(1) related-work" )
+(defvar o1-repositories
+  '("~/mina/mina"
+    "~/mina/proof-systems/"
+    "~/mina/snarkyjs"
+    "~/mina/snarkyjs-bindings")
+  "git repositories (local instances) of O(1) related-work")
 
 
-(setq o1-repositories '("~/mina/mina"
-                        ))
+(setq o1-repositories '("~/mina/mina"))
 (defun mygh-get-ongoing-issues-as-org-headers (repos)
   "Get all the opened PRs from list of repositories REPOS and print
 them under the current org-heading."
   (let ((first t))
     (cl-loop
      for repo in repos do
-     (let ((issues (mygh-get-issues repo))
-           )
+     (let ((issues (mygh-get-issues repo)))
        (mapcar
         (lambda (it)
           (let* ((url (gethash "url" it))
@@ -164,14 +151,10 @@ them under the current org-heading."
             (if first
                 (org-insert-subheading 1)
               (org-insert-heading))
-            (insert
-             (format "[[%s][(#%s)]] %s"
-                     url number
-                     title))
+            (insert (format "[[%s][(#%s)]] %s" url number title))
             (org-todo "TODO")
             (newline-and-indent)
-            (mygh--insert-body body)
-            )
+            (mygh--insert-body body))
           (newline-and-indent)
           (setq first nil))
         issues)))))
@@ -185,8 +168,7 @@ them under the current org-heading."
       (newline)
       (insert (string-replace "\r" "" body))
       (newline)
-      (insert "#+end_src")))
-  )
+      (insert "#+end_src"))))
 
 (defun mygh-get-ongoing-prs-as-org-headers (repos)
   "Get all the opened PRs from list of repositories REPOS and print
@@ -194,8 +176,7 @@ them under the current org-heading."
   (let ((first t))
     (cl-loop
      for repo in repos do
-     (let ((prs (mygh-getprs repo))
-           )
+     (let ((prs (mygh-getprs repo)))
        (mapcar
         (lambda (it)
           (let* ((url (gethash "url" it))
@@ -205,17 +186,12 @@ them under the current org-heading."
             (if first
                 (org-insert-subheading 1)
               (org-insert-heading))
-            (insert
-             (format "[[%s][(#%s)]] %s"
-                     url number
-                     title))
+            (insert (format "[[%s][(#%s)]] %s" url number title))
             (org-todo "STARTED")
             (newline-and-indent)
-            (mygh--insert-body body)
-            )
+            (mygh--insert-body body))
           (newline-and-indent)
-          (setq first nil)
-          )
+          (setq first nil))
         prs)))))
 
 
@@ -226,18 +202,15 @@ them under the current org-heading."
     (with-current-buffer buf
       (erase-buffer)
       (mygh-print-resources ndays o1-repositories)
-      (insert "* Notes\n\n")            ; Section for miscellaneous notes
+      (insert "* Notes\n\n") ; Section for miscellaneous notes
       )
     (switch-to-buffer buf)
-    (org-mode)
-    )
-  )
+    (org-mode)))
 
 (defun rb/update-o1-prs ()
   "docstring"
   (interactive)
-  (run-with-timer (* 30 60) t #'mygh-update-o1-work)
-  )
+  (run-with-timer (* 30 60) t #'mygh-update-o1-work))
 
 
 (require 'org)
@@ -246,16 +219,13 @@ them under the current org-heading."
   "docstring"
   (interactive)
   (let* ((title (nth 4 (org-heading-components)))
-         (issue-name (completing-read
-                      "Issue name: "
-                      `(,title)))
-         (default-directory (completing-read "Repository: " o1-repositories))
+         (issue-name (completing-read "Issue name: " `(,title)))
+         (default-directory
+          (completing-read "Repository: " o1-repositories))
          (body (completing-read "Description: " nil))
-         (cmd (format
-               "gh issue create --title %S --body %S --assignee \"@me\" "
-               issue-name body)))
+         (cmd
+          (format
+           "gh issue create --title %S --body %S --assignee \"@me\" "
+           issue-name body)))
     (message "On %s :: %s" default-directory cmd)
     (shell-command cmd)))
-
-
-

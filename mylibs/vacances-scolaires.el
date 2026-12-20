@@ -39,20 +39,24 @@
   ;; Chaque période est (DÉBUT REPRISE) au format calendrier (MOIS JOUR ANNÉE),
   ;; recopié tel quel du calendrier officiel : les vacances courent de DÉBUT
   ;; inclus à REPRISE exclu, la reprise des cours étant le jour REPRISE.
-  '(((10 17 2026) (11 2 2026))   ; Toussaint
-    ((12 19 2026) (1 4 2027))    ; Noël
-    ((2 6 2027)   (2 22 2027))   ; Hiver
-    ((4 3 2027)   (4 19 2027))   ; Printemps
-    ((7 3 2027)   (9 1 2027)))   ; Été (rentrée 2027 non encore publiée)
+  '(((10 17 2026) (11 2 2026)) ; Toussaint
+    ((12 19 2026) (1 4 2027)) ; Noël
+    ((2 6 2027) (2 22 2027)) ; Hiver
+    ((4 3 2027) (4 19 2027)) ; Printemps
+    ((7 3 2027) (9 1 2027))) ; Été (rentrée 2027 non encore publiée)
   "Périodes de vacances scolaires, sous forme de couples (DÉBUT REPRISE)."
-  :type '(repeat (list (list integer integer integer)
-                       (list integer integer integer)))
+  :type
+  '(repeat
+    (list
+     (list integer integer integer) (list integer integer integer)))
   :group 'vacances-scolaires)
 
 (defcustom vacances-scolaires-couverture '((9 1 2026) (9 1 2027))
   "Plage (DÉBUT FIN) réellement couverte par `vacances-scolaires-periodes'.
 Bornes incluses, au format calendrier (MOIS JOUR ANNÉE)."
-  :type '(list (list integer integer integer) (list integer integer integer))
+  :type
+  '(list
+    (list integer integer integer) (list integer integer integer))
   :group 'vacances-scolaires)
 
 (defcustom vacances-scolaires-pont-ascension t
@@ -67,16 +71,21 @@ Bornes incluses, au format calendrier (MOIS JOUR ANNÉE)."
 (defun vacances-scolaires-couverte-p (date)
   "Non-nil si DATE est dans la plage couverte par le calendrier connu."
   (let ((jour (vacances-scolaires--abs date)))
-    (and (>= jour (vacances-scolaires--abs (nth 0 vacances-scolaires-couverture)))
-         (<= jour (vacances-scolaires--abs (nth 1 vacances-scolaires-couverture))))))
+    (and (>= jour
+             (vacances-scolaires--abs
+              (nth 0 vacances-scolaires-couverture)))
+         (<= jour
+             (vacances-scolaires--abs
+              (nth 1 vacances-scolaires-couverture))))))
 
 (defun vacances-scolaires-p (date)
   "Non-nil si DATE tombe pendant les vacances scolaires."
   (let ((jour (vacances-scolaires--abs date)))
-    (cl-some (lambda (periode)
-               (and (>= jour (vacances-scolaires--abs (nth 0 periode)))
-                    (<  jour (vacances-scolaires--abs (nth 1 periode)))))
-             vacances-scolaires-periodes)))
+    (cl-some
+     (lambda (periode)
+       (and (>= jour (vacances-scolaires--abs (nth 0 periode)))
+            (< jour (vacances-scolaires--abs (nth 1 periode)))))
+     vacances-scolaires-periodes)))
 
 (defun vacances-scolaires--paques (annee)
   "Jour absolu du dimanche de Pâques de l'ANNEE grégorienne.
@@ -95,24 +104,29 @@ Algorithme dit de Meeus/Butcher ; Emacs 30 ne fournit pas de fonction
          (l (% (- (+ 32 (* 2 e) (* 2 i)) h k) 7))
          (m (/ (+ a (* 11 h) (* 22 l)) 451))
          (n (+ h l (- (* 7 m)) 114)))
-    (calendar-absolute-from-gregorian (list (/ n 31) (1+ (% n 31)) annee))))
+    (calendar-absolute-from-gregorian
+     (list (/ n 31) (1+ (% n 31)) annee))))
 
 (defun vacances-scolaires-feries (annee)
   "Liste des jours fériés (en jours absolus) de l'ANNEE civile."
   (let ((paques (vacances-scolaires--paques annee)))
-    (append (mapcar (lambda (md)
-                      (vacances-scolaires--abs (list (car md) (cadr md) annee)))
-                    '((1 1) (5 1) (5 8) (7 14) (8 15) (11 1) (11 11) (12 25)))
-            (list (+ paques 1)    ; lundi de Pâques
-                  (+ paques 39)   ; Ascension
-                  (+ paques 50))  ; lundi de Pentecôte
-            (when vacances-scolaires-pont-ascension
-              (list (+ paques 40))))))
+    (append
+     (mapcar
+      (lambda (md)
+        (vacances-scolaires--abs (list (car md) (cadr md) annee)))
+      '((1 1) (5 1) (5 8) (7 14) (8 15) (11 1) (11 11) (12 25)))
+     (list
+      (+ paques 1) ; lundi de Pâques
+      (+ paques 39) ; Ascension
+      (+ paques 50)) ; lundi de Pentecôte
+     (when vacances-scolaires-pont-ascension
+       (list (+ paques 40))))))
 
 (defun vacances-scolaires-ferie-p (date)
   "Non-nil si DATE est un jour férié (ou le pont de l'Ascension)."
-  (memq (vacances-scolaires--abs date)
-        (vacances-scolaires-feries (calendar-extract-year date))))
+  (memq
+   (vacances-scolaires--abs date)
+   (vacances-scolaires-feries (calendar-extract-year date))))
 
 (defun vacances-scolaires-jour-ecole-p (date)
   "Non-nil si DATE est en période scolaire : ni vacances, ni férié.
@@ -131,7 +145,7 @@ format calendrier (MOIS JOUR ANNÉE), bornent l'activité, bornes incluses."
   (let ((abs (vacances-scolaires--abs date)))
     (and (= jour (calendar-day-of-week date))
          (or (null debut) (>= abs (vacances-scolaires--abs debut)))
-         (or (null fin)   (<= abs (vacances-scolaires--abs fin)))
+         (or (null fin) (<= abs (vacances-scolaires--abs fin)))
          (vacances-scolaires-jour-ecole-p date))))
 
 (provide 'vacances-scolaires)

@@ -33,16 +33,20 @@
 
 (defun beads-br--op-to-cli-args (orig operation args)
   "Call ORIG for OPERATION with ARGS' keys interned, then rename flags to br's."
-  (let ((args (mapcar (lambda (pair)
-                        (if (stringp (car pair))
-                            (cons (intern (car pair)) (cdr pair))
-                          pair))
-                      args))
-        (renames (if (member operation '("list" "ready"))
-                     (cons '("--labels" . "--label") beads-br-flag-renames)
-                   beads-br-flag-renames)))
-    (mapcar (lambda (arg) (or (cdr (assoc arg renames)) arg))
-            (funcall orig operation args))))
+  (let ((args
+         (mapcar
+          (lambda (pair)
+            (if (stringp (car pair))
+                (cons (intern (car pair)) (cdr pair))
+              pair))
+          args))
+        (renames
+         (if (member operation '("list" "ready"))
+             (cons '("--labels" . "--label") beads-br-flag-renames)
+           beads-br-flag-renames)))
+    (mapcar
+     (lambda (arg) (or (cdr (assoc arg renames)) arg))
+     (funcall orig operation args))))
 
 (defun beads-br--unwrap-issues-envelope (result)
   "Return the issue list inside br's {\"issues\": [...]} RESULT envelope."
@@ -51,12 +55,14 @@
     result))
 
 (with-eval-after-load 'beads-backend-br
-  (advice-add 'beads-backend-br--operation-to-cli-args
-              :around #'beads-br--op-to-cli-args))
+  (advice-add
+   'beads-backend-br--operation-to-cli-args
+   :around #'beads-br--op-to-cli-args))
 
 (with-eval-after-load 'beads-backend
-  (advice-add 'beads-backend-cli-execute
-              :filter-return #'beads-br--unwrap-issues-envelope))
+  (advice-add
+   'beads-backend-cli-execute
+   :filter-return #'beads-br--unwrap-issues-envelope))
 
 (provide 'beads-br)
 ;;; beads-br.el ends here

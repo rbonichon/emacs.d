@@ -104,7 +104,8 @@
   (when (forge-pullreq-p topic)
     (if (fboundp 'pr-review-forge)
         (pr-review-forge topic)
-      (message "pr-review is not available. Install pr-review package."))))
+      (message
+       "pr-review is not available. Install pr-review package."))))
 
 (defun embark-forge-delete-comment (comment)
   "Delete COMMENT."
@@ -116,41 +117,58 @@
   "Review topic, assuming it is a pull-request, using the pr-review
 package."
   (let ((url (forge-get-url topic)))
-    (pr-review url)
-    )
-  )
+    (pr-review url)))
 
 ;;; Embark keymap for forge topics
 
 (defvar-keymap embark-forge-topic-map
   :doc "Keymap for actions on forge topics."
-  :parent embark-general-map
-  "RET" #'embark-forge-visit-topic
-  "b"   #'embark-forge-browse-topic
-  "c"   #'embark-forge-create-comment
-  "e s" #'embark-forge-edit-state
-  "e t" #'embark-forge-edit-title
-  "e l" #'embark-forge-edit-labels
-  "e a" #'embark-forge-edit-assignees
-  "m"   #'embark-forge-toggle-mark
-  "w"   #'embark-forge-copy-url
-  "W"   #'embark-forge-copy-reference
-  "#"   #'embark-forge-copy-number
-  )
+  :parent
+  embark-general-map
+  "RET"
+  #'embark-forge-visit-topic
+  "b"
+  #'embark-forge-browse-topic
+  "c"
+  #'embark-forge-create-comment
+  "e s"
+  #'embark-forge-edit-state
+  "e t"
+  #'embark-forge-edit-title
+  "e l"
+  #'embark-forge-edit-labels
+  "e a"
+  #'embark-forge-edit-assignees
+  "m"
+  #'embark-forge-toggle-mark
+  "w"
+  #'embark-forge-copy-url
+  "W"
+  #'embark-forge-copy-reference
+  "#"
+  #'embark-forge-copy-number)
 
 (defvar-keymap embark-forge-pullreq-map
   :doc "Keymap for actions on forge pull requests."
-  :parent embark-forge-topic-map
-  "p"   #'embark-forge-pull
-  "C"   #'embark-forge-checkout
-  "B"   #'embark-forge-branch-pullreq
-  "W"   #'embark-forge-worktree-pullreq
-  "r"   #'embark-forge-pr-review)
+  :parent
+  embark-forge-topic-map
+  "p"
+  #'embark-forge-pull
+  "C"
+  #'embark-forge-checkout
+  "B"
+  #'embark-forge-branch-pullreq
+  "W"
+  #'embark-forge-worktree-pullreq
+  "r"
+  #'embark-forge-pr-review)
 
 ;;; Register keymaps with embark
 
-(add-to-list 'embark-keymap-alist '(forge-topic . embark-forge-pullreq-map))
-(add-to-list 'embark-keymap-alist '(forge-pullreq . embark-forge-pullreq-map))
+(add-to-list
+ 'embark-keymap-alist '(forge-topic . embark-forge-pullreq-map))
+(add-to-list
+ 'embark-keymap-alist '(forge-pullreq . embark-forge-pullreq-map))
 
 ;;; Auto-initialization
 

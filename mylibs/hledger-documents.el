@@ -65,9 +65,16 @@ Returns the date as a string in YYYY-MM-DD format, or nil if not found."
   (save-excursion
     (beginning-of-line)
     ;; Search backward for transaction line (starts with date)
-    (when (re-search-backward "^[0-9]\\{4\\}[-/][0-9]\\{1,2\\}[-/][0-9]\\{1,2\\}" nil t)
-      (let ((line (buffer-substring-no-properties (line-beginning-position) (line-end-position))))
-        (when (string-match "^\\([0-9]\\{4\\}\\)[-/]\\([0-9]\\{1,2\\}\\)[-/]\\([0-9]\\{1,2\\}\\)" line)
+    (when (re-search-backward
+           "^[0-9]\\{4\\}[-/][0-9]\\{1,2\\}[-/][0-9]\\{1,2\\}"
+           nil t)
+      (let ((line
+             (buffer-substring-no-properties
+              (line-beginning-position) (line-end-position))))
+        (when
+            (string-match
+             "^\\([0-9]\\{4\\}\\)[-/]\\([0-9]\\{1,2\\}\\)[-/]\\([0-9]\\{1,2\\}\\)"
+             line)
           (match-string 1 line))))))
 
 (defun hledger-documents--get-year-from-date (date-string)
@@ -88,18 +95,22 @@ Returns the year as a string, or nil if not found."
   "Get the directory for the current transaction's year.
 Returns the directory path, creating it if it doesn't exist."
   (let* ((year (hledger-documents--get-transaction-year))
-         (year-dir (if year
-                       (expand-file-name year hledger-documents-base-directory)
-                     hledger-documents-base-directory)))
+         (year-dir
+          (if year
+              (expand-file-name year hledger-documents-base-directory)
+            hledger-documents-base-directory)))
     (unless (file-directory-p year-dir)
-      (when (y-or-n-p (format "Directory %s doesn't exist. Create it? " year-dir))
+      (when (y-or-n-p
+             (format "Directory %s doesn't exist. Create it? "
+                     year-dir))
         (make-directory year-dir t)))
     year-dir))
 
 (defun hledger-documents--make-relative-path (file-path)
   "Make FILE-PATH relative to `hledger-documents-base-directory'."
   (if (and hledger-documents-use-relative-paths
-           (string-prefix-p hledger-documents-base-directory file-path))
+           (string-prefix-p
+            hledger-documents-base-directory file-path))
       (file-relative-name file-path hledger-documents-base-directory)
     file-path))
 
@@ -109,11 +120,12 @@ Returns the position, or nil if not in a transaction."
   (save-excursion
     (beginning-of-line)
     ;; Search backward for the transaction header
-    (when (re-search-backward "^[0-9]\\{4\\}[-/][0-9]\\{1,2\\}[-/][0-9]\\{1,2\\}" nil t)
+    (when (re-search-backward
+           "^[0-9]\\{4\\}[-/][0-9]\\{1,2\\}[-/][0-9]\\{1,2\\}"
+           nil t)
       (forward-line 1)
       ;; Skip existing comment lines that start with whitespace and ;
-      (while (and (not (eobp))
-                  (looking-at "^[[:space:]]+;"))
+      (while (and (not (eobp)) (looking-at "^[[:space:]]+;"))
         (forward-line 1))
       ;; We're now at the first posting or after all comments
       ;; Insert before the first posting
@@ -123,9 +135,14 @@ Returns the position, or nil if not in a transaction."
 (defun hledger-documents--insert-tag (tag-type file-path)
   "Insert a document tag of TAG-TYPE with FILE-PATH.
 Inserts the tag as a comment line in the current transaction."
-  (let* ((relative-path (hledger-documents--make-relative-path file-path))
-         (tag-line (format hledger-documents-tag-format tag-type relative-path))
-         (insertion-point (hledger-documents--find-tag-insertion-point)))
+  (let* ((relative-path
+          (hledger-documents--make-relative-path file-path))
+         (tag-line
+          (format hledger-documents-tag-format
+                  tag-type
+                  relative-path))
+         (insertion-point
+          (hledger-documents--find-tag-insertion-point)))
     (if insertion-point
         (progn
           (goto-char insertion-point)
@@ -139,16 +156,16 @@ Inserts the tag as a comment line in the current transaction."
 (defun hledger-add-document (tag-type)
   "Add a document link with TAG-TYPE to the current hledger transaction.
 Prompts for a file in the year-appropriate subdirectory."
-  (interactive
-   (list (completing-read "Tag type: "
-                          hledger-documents-default-tag-types
-                          nil nil "document")))
+  (interactive (list
+                (completing-read
+                 "Tag type: " hledger-documents-default-tag-types
+                 nil nil "document")))
   (let* ((year-dir (hledger-documents--get-year-directory))
-         (file (read-file-name
-                (format "Select %s file: " tag-type)
-                year-dir
-                nil
-                t)))
+         (file
+          (read-file-name (format "Select %s file: " tag-type)
+                          year-dir
+                          nil
+                          t)))
     (when file
       (hledger-documents--insert-tag tag-type file))))
 
@@ -158,10 +175,8 @@ Prompts for a file in the year-appropriate subdirectory."
 Prompts for a file in the year-appropriate subdirectory."
   (interactive)
   (let* ((year-dir (hledger-documents--get-year-directory))
-         (file (read-file-name "Select receipt file: "
-                               year-dir
-                               nil
-                               t)))
+         (file
+          (read-file-name "Select receipt file: " year-dir nil t)))
     (when file
       (hledger-documents--insert-tag "receipt" file))))
 
@@ -171,10 +186,8 @@ Prompts for a file in the year-appropriate subdirectory."
 Prompts for a file in the year-appropriate subdirectory."
   (interactive)
   (let* ((year-dir (hledger-documents--get-year-directory))
-         (file (read-file-name "Select statement file: "
-                               year-dir
-                               nil
-                               t)))
+         (file
+          (read-file-name "Select statement file: " year-dir nil t)))
     (when file
       (hledger-documents--insert-tag "statement" file))))
 
@@ -184,10 +197,8 @@ Prompts for a file in the year-appropriate subdirectory."
 Prompts for a file in the year-appropriate subdirectory."
   (interactive)
   (let* ((year-dir (hledger-documents--get-year-directory))
-         (file (read-file-name "Select invoice file: "
-                               year-dir
-                               nil
-                               t)))
+         (file
+          (read-file-name "Select invoice file: " year-dir nil t)))
     (when file
       (hledger-documents--insert-tag "invoice" file))))
 
@@ -198,15 +209,19 @@ Works with both absolute and relative paths."
   (interactive)
   (save-excursion
     (beginning-of-line)
-    (let ((line (buffer-substring-no-properties
-                 (line-beginning-position)
-                 (line-end-position))))
+    (let ((line
+           (buffer-substring-no-properties
+            (line-beginning-position) (line-end-position))))
       ;; Match tag format: ; tagname: path
-      (if (string-match ";[[:space:]]*\\([^:]+\\):[[:space:]]*\\(.+\\)$" line)
+      (if (string-match
+           ";[[:space:]]*\\([^:]+\\):[[:space:]]*\\(.+\\)$" line)
           (let* ((path (string-trim (match-string 2 line)))
-                 (full-path (if (file-name-absolute-p path)
-                               path
-                             (expand-file-name path hledger-documents-base-directory))))
+                 (full-path
+                  (if (file-name-absolute-p path)
+                      path
+                    (expand-file-name
+                     path
+                     hledger-documents-base-directory))))
             (if (file-exists-p full-path)
                 (find-file full-path)
               (error "File not found: %s" full-path)))
@@ -219,18 +234,26 @@ Uses `xdg-open' on Linux, `open' on macOS."
   (interactive)
   (save-excursion
     (beginning-of-line)
-    (let ((line (buffer-substring-no-properties
-                 (line-beginning-position)
-                 (line-end-position))))
-      (if (string-match ";[[:space:]]*\\([^:]+\\):[[:space:]]*\\(.+\\)$" line)
+    (let ((line
+           (buffer-substring-no-properties
+            (line-beginning-position) (line-end-position))))
+      (if (string-match
+           ";[[:space:]]*\\([^:]+\\):[[:space:]]*\\(.+\\)$" line)
           (let* ((path (string-trim (match-string 2 line)))
-                 (full-path (if (file-name-absolute-p path)
-                               path
-                             (expand-file-name path hledger-documents-base-directory)))
-                 (opener (cond
-                         ((eq system-type 'darwin) "open")
-                         ((eq system-type 'windows-nt) "start")
-                         (t "xdg-open"))))
+                 (full-path
+                  (if (file-name-absolute-p path)
+                      path
+                    (expand-file-name
+                     path
+                     hledger-documents-base-directory)))
+                 (opener
+                  (cond
+                   ((eq system-type 'darwin)
+                    "open")
+                   ((eq system-type 'windows-nt)
+                    "start")
+                   (t
+                    "xdg-open"))))
             (if (file-exists-p full-path)
                 (progn
                   (start-process "open-document" nil opener full-path)
@@ -245,18 +268,24 @@ Opens a buffer showing all document tags."
   (interactive)
   (save-excursion
     (let ((docs '())
-          (start-point (save-excursion
-                        (re-search-backward "^[0-9]\\{4\\}[-/][0-9]\\{1,2\\}[-/][0-9]\\{1,2\\}" nil t))))
+          (start-point
+           (save-excursion
+             (re-search-backward
+              "^[0-9]\\{4\\}[-/][0-9]\\{1,2\\}[-/][0-9]\\{1,2\\}"
+              nil t))))
       (when start-point
         (goto-char start-point)
         (while (and (not (eobp))
-                   (or (looking-at "^[0-9]\\{4\\}")
-                       (looking-at "^[[:space:]]")))
-          (let ((line (buffer-substring-no-properties
-                      (line-beginning-position)
-                      (line-end-position))))
-            (when (string-match ";[[:space:]]*\\([^:]+\\):[[:space:]]*\\(.+\\)$" line)
-              (push (cons (match-string 1 line) (match-string 2 line)) docs)))
+                    (or (looking-at "^[0-9]\\{4\\}")
+                        (looking-at "^[[:space:]]")))
+          (let ((line
+                 (buffer-substring-no-properties
+                  (line-beginning-position) (line-end-position))))
+            (when (string-match
+                   ";[[:space:]]*\\([^:]+\\):[[:space:]]*\\(.+\\)$"
+                   line)
+              (push (cons (match-string 1 line) (match-string 2 line))
+                    docs)))
           (forward-line 1)))
       (if docs
           (let ((buf (get-buffer-create "*hledger-documents*")))

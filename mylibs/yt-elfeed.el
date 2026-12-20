@@ -60,7 +60,8 @@
 (require 'xml)
 (require 'subr-x)
 (require 'seq)
-(eval-when-compile (require 'elfeed-db nil t))
+(eval-when-compile
+  (require 'elfeed-db nil t))
 
 (declare-function elfeed-search-selected "elfeed-search")
 (declare-function elfeed-search-update-entry "elfeed-search")
@@ -88,7 +89,8 @@
   "YouTube feeds in elfeed and audio downloads."
   :group 'comm)
 
-(defcustom yt-elfeed/org-file (expand-file-name "~/documents/org/elfeed.org")
+(defcustom yt-elfeed/org-file
+  (expand-file-name "~/documents/org/elfeed.org")
   "elfeed-org file holding the feeds."
   :type 'file)
 
@@ -96,7 +98,8 @@
   "Tag of the elfeed.org heading under which YouTube feeds are added."
   :type 'string)
 
-(defcustom yt-elfeed/audio-directory (expand-file-name "~/media/music/podcasts/youtube/")
+(defcustom yt-elfeed/audio-directory
+  (expand-file-name "~/media/music/podcasts/youtube/")
   "Root directory of downloaded audio; one sub-directory per channel."
   :type 'directory)
 
@@ -104,7 +107,8 @@
   "yt-dlp --audio-quality: 0 (best VBR) to 10 (worst), or a bitrate like 128K."
   :type 'string)
 
-(defcustom yt-elfeed/sponsorblock-remove '("sponsor" "selfpromo" "interaction")
+(defcustom yt-elfeed/sponsorblock-remove
+  '("sponsor" "selfpromo" "interaction")
   "SponsorBlock categories cut from the audio.
 Other categories: intro, outro, preview, music_offtopic, filler.
 nil disables SponsorBlock."
@@ -144,7 +148,8 @@ nil disables the timer (new entries are then only seen when elfeed updates).
 Takes effect when this library is loaded."
   :type '(choice (const :tag "Off" nil) integer))
 
-(defcustom yt-elfeed/podcast-base-url "http://192.168.50.79:8089/youtube/"
+(defcustom yt-elfeed/podcast-base-url
+  "http://192.168.50.79:8089/youtube/"
   "URL at which `yt-elfeed/podcast-target' is served (trailing slash).
 tuxedo's LAN address for now: pin it with a DHCP reservation on the router.
 Switch to musicbox once it is racked."
@@ -155,7 +160,8 @@ Switch to musicbox once it is racked."
 nil disables publishing."
   :type '(choice (const :tag "Off" nil) string))
 
-(defconst yt-elfeed/feed-prefix "https://www.youtube.com/feeds/videos.xml?")
+(defconst yt-elfeed/feed-prefix
+  "https://www.youtube.com/feeds/videos.xml?")
 
 (defconst yt-elfeed/buffer "*yt-elfeed*")
 
@@ -170,26 +176,41 @@ consent.youtube.com (the RSS <link> is missing from that page)."
             ("Accept-Language" . "en")))
          (url-user-agent "Mozilla/5.0 (X11; Linux x86_64)")
          (buf (url-retrieve-synchronously url t t 20)))
-    (unless buf (user-error "yt-elfeed: no answer from %s" url))
+    (unless buf
+      (user-error "yt-elfeed: no answer from %s" url))
     (with-current-buffer buf
       (unwind-protect
           (progn
             (goto-char (point-min))
-            (unless (re-search-forward "^HTTP/[0-9.]+ 200" (line-end-position) t)
-              (user-error "yt-elfeed: %s → %s" url
-                          (buffer-substring (point-min) (line-end-position))))
+            (unless (re-search-forward "^HTTP/[0-9.]+ 200"
+                                       (line-end-position)
+                                       t)
+              (user-error "yt-elfeed: %s → %s"
+                          url
+                          (buffer-substring
+                           (point-min) (line-end-position))))
             (re-search-forward "\r?\n\r?\n" nil t)
             (decode-coding-string
-             (buffer-substring-no-properties (point) (point-max)) 'utf-8))
+             (buffer-substring-no-properties
+              (point) (point-max))
+             'utf-8))
         (kill-buffer buf)))))
 
 (defun yt-elfeed/--channel-id-via-yt-dlp (url)
   "Ask yt-dlp for the channel id of URL, or nil."
   (when-let* ((yt-dlp (yt-elfeed/--program "yt-dlp")))
     (with-temp-buffer
-      (when (zerop (call-process yt-dlp nil '(t nil) nil
-                                 "--skip-download" "--playlist-items" "1"
-                                 "--print" "channel_id" url))
+      (when (zerop
+             (call-process yt-dlp
+                           nil
+                           '(t nil)
+                           nil
+                           "--skip-download"
+                           "--playlist-items"
+                           "1"
+                           "--print"
+                           "channel_id"
+                           url))
         (let ((id (string-trim (buffer-string))))
           (and (string-match-p "\\`UC[[:alnum:]_-]+\\'" id) id))))))
 
@@ -198,23 +219,32 @@ consent.youtube.com (the RSS <link> is missing from that page)."
   (let* ((u (url-generic-parse-url (string-trim url)))
          (path+query (url-path-and-query u))
          (path (or (car path+query) ""))
-         (query (and (cdr path+query) (url-parse-query-string (cdr path+query))))
+         (query
+          (and (cdr path+query)
+               (url-parse-query-string (cdr path+query))))
          (list-id (cadr (assoc "list" query))))
     (cond
-     ((string-prefix-p yt-elfeed/feed-prefix url) url)
-     (list-id (concat yt-elfeed/feed-prefix "playlist_id=" list-id))
+     ((string-prefix-p yt-elfeed/feed-prefix url)
+      url)
+     (list-id
+      (concat yt-elfeed/feed-prefix "playlist_id=" list-id))
      ((string-match "\\`/channel/\\(UC[[:alnum:]_-]+\\)" path)
-      (concat yt-elfeed/feed-prefix "channel_id=" (match-string 1 path)))
+      (concat
+       yt-elfeed/feed-prefix "channel_id=" (match-string 1 path)))
      (t
-      (let ((html (ignore-errors (yt-elfeed/--fetch url))))
+      (let ((html
+             (ignore-errors
+               (yt-elfeed/--fetch url))))
         (cond
          ((and html
                (string-match
-                "application/rss\\+xml\"[^>]*href=\"\\([^\"]+\\)\"" html))
+                "application/rss\\+xml\"[^>]*href=\"\\([^\"]+\\)\""
+                html))
           (match-string 1 html))
          ((when-let* ((id (yt-elfeed/--channel-id-via-yt-dlp url)))
             (concat yt-elfeed/feed-prefix "channel_id=" id)))
-         (t (user-error "yt-elfeed: no feed found for %s" url))))))))
+         (t
+          (user-error "yt-elfeed: no feed found for %s" url))))))))
 
 (defun yt-elfeed/feed-title (feed-url)
   "Return the <title> of FEED-URL (fetching it also validates the feed)."
@@ -227,7 +257,8 @@ consent.youtube.com (the RSS <link> is missing from that page)."
 
 (defun yt-elfeed/--feed-key (feed-url)
   "The channel_id=… or playlist_id=… part of FEED-URL, used for dedup."
-  (and (string-match "\\(\\(?:channel\\|playlist\\)_id=[[:alnum:]_-]+\\)" feed-url)
+  (and (string-match
+        "\\(\\(?:channel\\|playlist\\)_id=[[:alnum:]_-]+\\)" feed-url)
        (match-string 1 feed-url)))
 
 (defun yt-elfeed/--goto-yt-heading ()
@@ -239,7 +270,8 @@ consent.youtube.com (the RSS <link> is missing from that page)."
         (setq found (point))))
     (or found
         (user-error "yt-elfeed: no :%s: heading in %s"
-                    yt-elfeed/org-tag yt-elfeed/org-file))))
+                    yt-elfeed/org-tag
+                    yt-elfeed/org-file))))
 
 (defun yt-elfeed/--insert-feed (feed-url title)
   "Append FEED-URL as [[FEED-URL][TITLE]] under the :yt: heading.
@@ -254,34 +286,44 @@ Return nil if the feed was already there."
           (org-end-of-subtree t t)
           (skip-chars-backward " \t\n")
           (forward-line 1)
-          (insert (format "\n%s [[%s][%s]]\n"
-                          (make-string (1+ level) ?*)
-                          feed-url
-                          (string-replace "]" ")" (string-replace "[" "(" title)))))
+          (insert
+           (format "\n%s [[%s][%s]]\n"
+                   (make-string (1+ level) ?*) feed-url
+                   (string-replace
+                    "]" ")"
+                    (string-replace "[" "(" title)))))
         (save-buffer)
         t))))
 
 (defun yt-elfeed/--youtube-url-default ()
   "A YouTube URL from point or the kill ring, if any."
-  (seq-find (lambda (s) (and s (string-match-p "youtu\\(\\.be\\|be\\.com\\)" s)))
-            (list (thing-at-point 'url t)
-                  (ignore-errors (current-kill 0 t)))))
+  (seq-find
+   (lambda (s)
+     (and s (string-match-p "youtu\\(\\.be\\|be\\.com\\)" s)))
+   (list
+    (thing-at-point 'url t)
+    (ignore-errors
+      (current-kill 0 t)))))
 
 ;;;###autoload
 (defun yt-elfeed/add (url)
   "Add the YouTube channel or playlist at URL to elfeed.org (tag :yt:)."
-  (interactive
-   (let ((def (yt-elfeed/--youtube-url-default)))
-     (list (read-string (if def (format "YouTube URL (%s): " def) "YouTube URL: ")
-                        nil nil def))))
+  (interactive (let ((def (yt-elfeed/--youtube-url-default)))
+                 (list
+                  (read-string (if def
+                                   (format "YouTube URL (%s): " def)
+                                 "YouTube URL: ")
+                               nil nil def))))
   (let* ((feed (yt-elfeed/feed-url url))
          (title (yt-elfeed/feed-title feed)))
     (if (not (yt-elfeed/--insert-feed feed title))
-        (message "yt-elfeed: « %s » is already in %s" title
+        (message "yt-elfeed: « %s » is already in %s"
+                 title
                  (file-name-nondirectory yt-elfeed/org-file))
       (when (and (featurep 'elfeed-org) (featurep 'elfeed))
         (ignore-errors
-          (rmh-elfeed-org-process rmh-elfeed-org-files rmh-elfeed-org-tree-id)
+          (rmh-elfeed-org-process
+           rmh-elfeed-org-files rmh-elfeed-org-tree-id)
           (elfeed-update-feed feed)))
       (message "yt-elfeed: added « %s » → %s" title feed))
     feed))
@@ -295,8 +337,9 @@ Return nil if the feed was already there."
   "The yt-dlp process currently running, if any.")
 
 (defun yt-elfeed/--youtube-entry-p (entry)
-  (string-match-p "youtube\\.com/\\(watch\\|shorts/\\)\\|youtu\\.be/"
-                  (or (elfeed-entry-link entry) "")))
+  (string-match-p
+   "youtube\\.com/\\(watch\\|shorts/\\)\\|youtu\\.be/"
+   (or (elfeed-entry-link entry) "")))
 
 (defun yt-elfeed/--output-stem ()
   "yt-dlp output template, without extension."
@@ -306,21 +349,33 @@ Return nil if the feed was already there."
 (defun yt-elfeed/--args (url)
   "yt-dlp arguments to fetch URL as mp3."
   (append
-   (list "--extract-audio" "--audio-format" "mp3"
-         "--audio-quality" yt-elfeed/audio-quality
-         "--embed-metadata" "--embed-thumbnail"
-         "--no-playlist" "--newline"
-         "--download-archive" yt-elfeed/download-archive
-         "--write-thumbnail" "--convert-thumbnails" "jpg"
-         "--output" (concat (yt-elfeed/--output-stem) ".%(ext)s")
-         "--output" (concat "thumbnail:" (yt-elfeed/--output-stem) ".%(ext)s")
-         ;; Small per-episode metadata for the podcast feed.
-         "--print-to-file"
-         "after_move:%(.{id,title,description,webpage_url,duration,timestamp,upload_date,channel,channel_url})j"
-         (concat (yt-elfeed/--output-stem) ".meta.json"))
+   (list
+    "--extract-audio"
+    "--audio-format"
+    "mp3"
+    "--audio-quality"
+    yt-elfeed/audio-quality
+    "--embed-metadata"
+    "--embed-thumbnail"
+    "--no-playlist"
+    "--newline"
+    "--download-archive"
+    yt-elfeed/download-archive
+    "--write-thumbnail"
+    "--convert-thumbnails"
+    "jpg"
+    "--output"
+    (concat (yt-elfeed/--output-stem) ".%(ext)s")
+    "--output"
+    (concat "thumbnail:" (yt-elfeed/--output-stem) ".%(ext)s")
+    ;; Small per-episode metadata for the podcast feed.
+    "--print-to-file"
+    "after_move:%(.{id,title,description,webpage_url,duration,timestamp,upload_date,channel,channel_url})j"
+    (concat (yt-elfeed/--output-stem) ".meta.json"))
    (when yt-elfeed/sponsorblock-remove
-     (list "--sponsorblock-remove"
-           (string-join yt-elfeed/sponsorblock-remove ",")))
+     (list
+      "--sponsorblock-remove"
+      (string-join yt-elfeed/sponsorblock-remove ",")))
    (list url)))
 
 (defun yt-elfeed/--log (fmt &rest args)
@@ -338,43 +393,57 @@ path, so a buffer-local `exec-path' (envrc) in whatever buffer a timer
 runs in cannot lose it.  A miss is not remembered, so installing the
 tool needs no reload."
   (or (alist-get name yt-elfeed/--programs nil nil #'equal)
-      (when-let* ((path (or (executable-find name)
-                           ;; The global value, in case this buffer's
-                           ;; envrc `exec-path' shadows it.
-                           (let ((exec-path (default-value 'exec-path)))
-                             (executable-find name)))))
-        (setf (alist-get name yt-elfeed/--programs nil nil #'equal) path))))
+      (when-let* ((path
+                   (or (executable-find name)
+                       ;; The global value, in case this buffer's
+                       ;; envrc `exec-path' shadows it.
+                       (let ((exec-path (default-value 'exec-path)))
+                         (executable-find name)))))
+        (setf (alist-get name yt-elfeed/--programs nil nil #'equal)
+              path))))
 
 (defun yt-elfeed/--yt-dlp (&rest args)
   "Command line running yt-dlp with ARGS, pointed at ffmpeg.
 Signal a `user-error' when yt-dlp or ffmpeg cannot be found."
   (let* ((yt-dlp (yt-elfeed/--program "yt-dlp"))
          (ffmpeg (yt-elfeed/--program "ffmpeg"))
-         (missing (append (unless yt-dlp '("yt-dlp")) (unless ffmpeg '("ffmpeg")))))
+         (missing
+          (append
+           (unless yt-dlp
+             '("yt-dlp"))
+           (unless ffmpeg
+             '("ffmpeg")))))
     (when missing
-      (user-error "yt-elfeed: %s not on exec-path (add to ~/nix-config, home/modules/emacs.nix)"
-                  (string-join missing ", ")))
+      (user-error
+       "yt-elfeed: %s not on exec-path (add to ~/nix-config, home/modules/emacs.nix)"
+       (string-join missing ", ")))
     (append (list yt-dlp "--ffmpeg-location" ffmpeg) args)))
 
 (defun yt-elfeed/--next ()
   "Start the next queued download, if idle."
-  (when (and yt-elfeed/--queue (not (process-live-p yt-elfeed/--running)))
-    (let* ((entry (car yt-elfeed/--queue))
-           (url (elfeed-entry-link entry))
-           (command
-            (condition-case err (apply #'yt-elfeed/--yt-dlp (yt-elfeed/--args url))
-              (user-error
-               ;; Runs from timers and sentinels: report, don't signal.
-               ;; Park the queue as `audio-pending' for
-               ;; `yt-elfeed/process-pending' to retry once installed.
-               (dolist (e yt-elfeed/--queue) (elfeed-tag e 'audio-pending))
-               (yt-elfeed/--log "✘ %s — %d entr%s left audio-pending"
-                                (error-message-string err)
-                                (length yt-elfeed/--queue)
-                                (if (cdr yt-elfeed/--queue) "ies" "y"))
-               (setq yt-elfeed/--queue nil)
-               (message "%s" (error-message-string err))
-               nil))))
+  (when (and yt-elfeed/--queue
+             (not (process-live-p yt-elfeed/--running)))
+    (let*
+        ((entry (car yt-elfeed/--queue))
+         (url (elfeed-entry-link entry))
+         (command
+          (condition-case err
+              (apply #'yt-elfeed/--yt-dlp (yt-elfeed/--args url))
+            (user-error
+             ;; Runs from timers and sentinels: report, don't signal.
+             ;; Park the queue as `audio-pending' for
+             ;; `yt-elfeed/process-pending' to retry once installed.
+             (dolist (e yt-elfeed/--queue)
+               (elfeed-tag e 'audio-pending))
+             (yt-elfeed/--log "✘ %s — %d entr%s left audio-pending"
+                              (error-message-string err)
+                              (length yt-elfeed/--queue)
+                              (if (cdr yt-elfeed/--queue)
+                                  "ies"
+                                "y"))
+             (setq yt-elfeed/--queue nil)
+             (message "%s" (error-message-string err))
+             nil))))
       (when command
         (pop yt-elfeed/--queue)
         (yt-elfeed/--start entry url command)))))
@@ -395,14 +464,17 @@ Signal a `user-error' when yt-dlp or ffmpeg cannot be found."
                  (progn
                    (elfeed-tag entry 'mp3)
                    (elfeed-untag entry 'unread)
-                   (ignore-errors (elfeed-search-update-entry entry))
+                   (ignore-errors
+                     (elfeed-search-update-entry entry))
                    (yt-elfeed/--log "✔ done")
                    (message "yt-elfeed: mp3 ready — %s (%d queued)"
                             (elfeed-entry-title entry)
                             (length yt-elfeed/--queue)))
-               (yt-elfeed/--log "✘ yt-dlp exited %d" (process-exit-status proc))
+               (yt-elfeed/--log "✘ yt-dlp exited %d"
+                                (process-exit-status proc))
                (message "yt-elfeed: FAILED %s — see %s"
-                        (elfeed-entry-title entry) yt-elfeed/buffer))
+                        (elfeed-entry-title entry)
+                        yt-elfeed/buffer))
              (setq yt-elfeed/--running nil)
              (if yt-elfeed/--queue
                  (yt-elfeed/--next)
@@ -413,13 +485,21 @@ Signal a `user-error' when yt-dlp or ffmpeg cannot be found."
 (defun yt-elfeed/download-audio ()
   "Download as mp3 the YouTube entry at point, or every entry in the region."
   (interactive)
-  (let* ((entries (cond ((derived-mode-p 'elfeed-show-mode) (list elfeed-show-entry))
-                        ((derived-mode-p 'elfeed-search-mode) (elfeed-search-selected))
-                        (t (user-error "yt-elfeed: not in an elfeed buffer"))))
+  (let* ((entries
+          (cond
+           ((derived-mode-p 'elfeed-show-mode)
+            (list elfeed-show-entry))
+           ((derived-mode-p 'elfeed-search-mode)
+            (elfeed-search-selected))
+           (t
+            (user-error "yt-elfeed: not in an elfeed buffer"))))
          (yt (seq-filter #'yt-elfeed/--youtube-entry-p entries)))
-    (unless yt (user-error "yt-elfeed: no YouTube entry selected"))
+    (unless yt
+      (user-error "yt-elfeed: no YouTube entry selected"))
     (setq yt-elfeed/--queue (append yt-elfeed/--queue yt))
-    (message "yt-elfeed: %d video(s) queued → %s" (length yt) yt-elfeed/audio-directory)
+    (message "yt-elfeed: %d video(s) queued → %s"
+             (length yt)
+             yt-elfeed/audio-directory)
     (yt-elfeed/--next)))
 
 (defun yt-elfeed/cancel ()
@@ -437,14 +517,21 @@ Signal a `user-error' when yt-dlp or ffmpeg cannot be found."
   (let ((url (string-trim url)))
     (cond
      ((string-match "channel_id=\\(UC[[:alnum:]_-]+\\)" url)
-      (format "https://www.youtube.com/channel/%s/videos" (match-string 1 url)))
-     ((string-match "\\(?:playlist_id\\|list\\)=\\([[:alnum:]_-]+\\)" url)
-      (format "https://www.youtube.com/playlist?list=%s" (match-string 1 url)))
+      (format "https://www.youtube.com/channel/%s/videos"
+              (match-string 1 url)))
+     ((string-match
+       "\\(?:playlist_id\\|list\\)=\\([[:alnum:]_-]+\\)" url)
+      (format "https://www.youtube.com/playlist?list=%s"
+              (match-string 1 url)))
      ;; /@handle, /channel/UC…, /c/…, /user/… — the bare channel page mixes
      ;; tabs (Shorts, live); /videos is the uploads only.
-     ((string-match "\\`\\(https?://[^/]*youtube\\.com/\\(?:@[^/?]+\\|channel/[^/?]+\\|c/[^/?]+\\|user/[^/?]+\\)\\)" url)
+     ((string-match
+       "\\`\\(https?://[^/]*youtube\\.com/\\(?:@[^/?]+\\|channel/[^/?]+\\|c/[^/?]+\\|user/[^/?]+\\)\\)"
+       url)
       (concat (match-string 1 url) "/videos"))
-     (t (user-error "yt-elfeed: not a channel or playlist URL: %s" url)))))
+     (t
+      (user-error "yt-elfeed: not a channel or playlist URL: %s"
+                  url)))))
 
 ;;;###autoload
 (defun yt-elfeed/download-channel (url max)
@@ -453,47 +540,56 @@ URL may also be a feed URL from elfeed.org.  MAX defaults to
 `yt-elfeed/backlog-max-videos'; a numeric prefix argument overrides it.
 Videos already in `yt-elfeed/download-archive' are skipped, so running it
 again only fills the gaps."
-  (interactive
-   (let ((def (yt-elfeed/--youtube-url-default)))
-     (list (read-string (if def (format "Channel URL (%s): " def) "Channel URL: ")
-                        nil nil def)
-           (if current-prefix-arg
-               (prefix-numeric-value current-prefix-arg)
-             yt-elfeed/backlog-max-videos))))
+  (interactive (let ((def (yt-elfeed/--youtube-url-default)))
+                 (list
+                  (read-string (if def
+                                   (format "Channel URL (%s): " def)
+                                 "Channel URL: ")
+                               nil nil def)
+                  (if current-prefix-arg
+                      (prefix-numeric-value current-prefix-arg)
+                    yt-elfeed/backlog-max-videos))))
   ;; One yt-dlp at a time: the download archive is not safe to share.
   (when (process-live-p yt-elfeed/--running)
-    (user-error "yt-elfeed: a download is running; retry when it is done (or M-x yt-elfeed/cancel)"))
+    (user-error
+     "yt-elfeed: a download is running; retry when it is done (or M-x yt-elfeed/cancel)"))
   (let* ((target (yt-elfeed/--videos-url url))
          ;; --no-playlist suits single entries, not a channel listing.
-         (command (apply #'yt-elfeed/--yt-dlp
-                         "--playlist-end" (number-to-string max)
-                         (remove "--no-playlist" (yt-elfeed/--args target)))))
+         (command
+          (apply #'yt-elfeed/--yt-dlp
+                 "--playlist-end"
+                 (number-to-string max)
+                 (remove "--no-playlist" (yt-elfeed/--args target)))))
     (make-directory yt-elfeed/audio-directory t)
     (yt-elfeed/--log "\n▶ back catalogue, up to %d: %s" max target)
-    (setq yt-elfeed/--running
-          (make-process
-           :name "yt-elfeed-channel"
-           :buffer (get-buffer-create yt-elfeed/buffer)
-           :command command
-           :sentinel
-           (lambda (proc _event)
-             (unless (process-live-p proc)
-               ;; yt-dlp keeps going past a failed video (members-only,
-               ;; removed) but exits non-zero: publish what did arrive.
-               (if (zerop (process-exit-status proc))
-                   (yt-elfeed/--log "✔ back catalogue done")
-                 (yt-elfeed/--log "✘ yt-dlp exited %d (some videos failed?)"
-                                  (process-exit-status proc)))
-               (message "yt-elfeed: back catalogue of %s finished — see %s"
-                        target yt-elfeed/buffer)
-               (setq yt-elfeed/--running nil)
-               ;; Entries queued meanwhile waited on this process.
-               (if yt-elfeed/--queue
-                   (yt-elfeed/--next)
-                 (when yt-elfeed/podcast-target
-                   (yt-elfeed/podcast-publish)))))))
+    (setq
+     yt-elfeed/--running
+     (make-process
+      :name "yt-elfeed-channel"
+      :buffer (get-buffer-create yt-elfeed/buffer)
+      :command command
+      :sentinel
+      (lambda (proc _event)
+        (unless (process-live-p proc)
+          ;; yt-dlp keeps going past a failed video (members-only,
+          ;; removed) but exits non-zero: publish what did arrive.
+          (if (zerop (process-exit-status proc))
+              (yt-elfeed/--log "✔ back catalogue done")
+            (yt-elfeed/--log
+             "✘ yt-dlp exited %d (some videos failed?)"
+             (process-exit-status proc)))
+          (message "yt-elfeed: back catalogue of %s finished — see %s"
+                   target yt-elfeed/buffer)
+          (setq yt-elfeed/--running nil)
+          ;; Entries queued meanwhile waited on this process.
+          (if yt-elfeed/--queue
+              (yt-elfeed/--next)
+            (when yt-elfeed/podcast-target
+              (yt-elfeed/podcast-publish)))))))
     (message "yt-elfeed: fetching up to %d videos of %s → %s"
-             max target yt-elfeed/audio-directory)))
+             max
+             target
+             yt-elfeed/audio-directory)))
 
 ;;;; Podcast feeds
 
@@ -507,51 +603,74 @@ again only fills the gaps."
 (defun yt-elfeed/--channel-dirs ()
   "Sub-directories of `yt-elfeed/audio-directory' holding mp3 files."
   (when (file-directory-p yt-elfeed/audio-directory)
-    (seq-filter (lambda (d) (and (file-directory-p d)
-                                 (directory-files d nil "\\.mp3\\'" t)))
-                (directory-files yt-elfeed/audio-directory t "\\`[^.]"))))
+    (seq-filter
+     (lambda (d)
+       (and (file-directory-p d)
+            (directory-files d nil "\\.mp3\\'" t)))
+     (directory-files yt-elfeed/audio-directory t "\\`[^.]"))))
 
 (defun yt-elfeed/--episode (mp3)
   "Plist describing MP3, from its .meta.json when present."
   (let* ((stem (file-name-sans-extension mp3))
          (meta-file (concat stem ".meta.json"))
-         (meta (and (file-readable-p meta-file)
-                    (ignore-errors
-                      (with-temp-buffer
-                        (insert-file-contents meta-file)
-                        (json-parse-buffer :object-type 'plist :null-object nil)))))
+         (meta
+          (and (file-readable-p meta-file)
+               (ignore-errors
+                 (with-temp-buffer
+                   (insert-file-contents meta-file)
+                   (json-parse-buffer
+                    :object-type 'plist
+                    :null-object nil)))))
          (base (file-name-nondirectory stem))
-         (date (and (string-match "\\`\\([0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\) - " base)
-                    (match-string 1 base)))
-         (time (cond ((plist-get meta :timestamp) (seconds-to-time (plist-get meta :timestamp)))
-                     (date (date-to-time (concat date " 12:00:00")))
-                     (t (file-attribute-modification-time (file-attributes mp3))))))
-    (list :file (file-name-nondirectory mp3)
-          :title (or (plist-get meta :title)
-                     (replace-regexp-in-string "\\`[0-9-]\\{10\\} - " "" base))
-          :description (plist-get meta :description)
-          :link (plist-get meta :webpage_url)
-          :guid (or (plist-get meta :id) base)
-          :duration (plist-get meta :duration)
-          :channel-url (plist-get meta :channel_url)
-          :image (let ((jpg (concat stem ".jpg")))
-                   (and (file-exists-p jpg) (file-name-nondirectory jpg)))
-          :time time
-          :size (file-attribute-size (file-attributes mp3)))))
+         (date
+          (and
+           (string-match
+            "\\`\\([0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\) - " base)
+           (match-string 1 base)))
+         (time
+          (cond
+           ((plist-get meta :timestamp)
+            (seconds-to-time (plist-get meta :timestamp)))
+           (date
+            (date-to-time (concat date " 12:00:00")))
+           (t
+            (file-attribute-modification-time
+             (file-attributes mp3))))))
+    (list
+     :file (file-name-nondirectory mp3)
+     :title
+     (or (plist-get meta :title)
+         (replace-regexp-in-string "\\`[0-9-]\\{10\\} - " "" base))
+     :description (plist-get meta :description)
+     :link (plist-get meta :webpage_url)
+     :guid (or (plist-get meta :id) base)
+     :duration (plist-get meta :duration)
+     :channel-url (plist-get meta :channel_url)
+     :image
+     (let ((jpg (concat stem ".jpg")))
+       (and (file-exists-p jpg) (file-name-nondirectory jpg)))
+     :time time
+     :size (file-attribute-size (file-attributes mp3)))))
 
 (defun yt-elfeed/--channel-url (dir)
   "Public URL of channel DIR (with trailing slash)."
-  (concat yt-elfeed/podcast-base-url
-          (url-hexify-string (file-name-nondirectory (directory-file-name dir)))
-          "/"))
+  (concat
+   yt-elfeed/podcast-base-url
+   (url-hexify-string
+    (file-name-nondirectory (directory-file-name dir)))
+   "/"))
 
 (defun yt-elfeed/--rss (dir)
   "RSS 2.0 document for the channel directory DIR."
   (let* ((name (file-name-nondirectory (directory-file-name dir)))
          (base (yt-elfeed/--channel-url dir))
-         (eps (sort (mapcar #'yt-elfeed/--episode
-                            (directory-files dir t "\\.mp3\\'"))
-                    (lambda (a b) (time-less-p (plist-get b :time) (plist-get a :time)))))
+         (eps
+          (sort (mapcar
+                 #'yt-elfeed/--episode
+                 (directory-files dir t "\\.mp3\\'"))
+                (lambda (a b)
+                  (time-less-p
+                   (plist-get b :time) (plist-get a :time)))))
          (latest (car eps))
          (image (seq-some (lambda (e) (plist-get e :image)) eps)))
     (concat
@@ -560,38 +679,54 @@ again only fills the gaps."
      "<channel>\n"
      (format "<title>%s</title>\n" (yt-elfeed/--xml name))
      (format "<link>%s</link>\n"
-             (yt-elfeed/--xml (or (plist-get latest :channel-url) base)))
-     (format "<description>%s — YouTube, audio (yt-elfeed)</description>\n"
-             (yt-elfeed/--xml name))
+             (yt-elfeed/--xml
+              (or (plist-get latest :channel-url) base)))
+     (format
+      "<description>%s — YouTube, audio (yt-elfeed)</description>\n"
+      (yt-elfeed/--xml name))
      "<language>fr</language>\n"
-     (format "<itunes:author>%s</itunes:author>\n" (yt-elfeed/--xml name))
+     (format "<itunes:author>%s</itunes:author>\n"
+             (yt-elfeed/--xml name))
      (if image
-         (format "<itunes:image href=\"%s%s\"/>\n" base (url-hexify-string image))
+         (format "<itunes:image href=\"%s%s\"/>\n"
+                 base
+                 (url-hexify-string image))
        "")
-     (format "<lastBuildDate>%s</lastBuildDate>\n" (yt-elfeed/--rfc822 nil))
+     (format "<lastBuildDate>%s</lastBuildDate>\n"
+             (yt-elfeed/--rfc822 nil))
      (mapconcat
       (lambda (e)
         (concat
          "<item>\n"
-         (format "<title>%s</title>\n" (yt-elfeed/--xml (plist-get e :title)))
-         (format "<guid isPermaLink=\"false\">%s</guid>\n" (yt-elfeed/--xml (plist-get e :guid)))
-         (format "<pubDate>%s</pubDate>\n" (yt-elfeed/--rfc822 (plist-get e :time)))
-         (format "<enclosure url=\"%s%s\" length=\"%d\" type=\"audio/mpeg\"/>\n"
-                 base (url-hexify-string (plist-get e :file)) (plist-get e :size))
+         (format "<title>%s</title>\n"
+                 (yt-elfeed/--xml (plist-get e :title)))
+         (format "<guid isPermaLink=\"false\">%s</guid>\n"
+                 (yt-elfeed/--xml (plist-get e :guid)))
+         (format "<pubDate>%s</pubDate>\n"
+                 (yt-elfeed/--rfc822 (plist-get e :time)))
+         (format
+          "<enclosure url=\"%s%s\" length=\"%d\" type=\"audio/mpeg\"/>\n"
+          base
+          (url-hexify-string (plist-get e :file))
+          (plist-get e :size))
          (if (plist-get e :link)
-             (format "<link>%s</link>\n" (yt-elfeed/--xml (plist-get e :link)))
+             (format "<link>%s</link>\n"
+                     (yt-elfeed/--xml (plist-get e :link)))
            "")
          (format "<description>%s</description>\n"
                  (yt-elfeed/--xml (or (plist-get e :description) "")))
          (if (plist-get e :duration)
-             (format "<itunes:duration>%d</itunes:duration>\n" (plist-get e :duration))
+             (format "<itunes:duration>%d</itunes:duration>\n"
+                     (plist-get e :duration))
            "")
          (if (plist-get e :image)
              (format "<itunes:image href=\"%s%s\"/>\n"
-                     base (url-hexify-string (plist-get e :image)))
+                     base
+                     (url-hexify-string (plist-get e :image)))
            "")
          "</item>\n"))
-      eps "")
+      eps
+      "")
      "</channel>\n</rss>\n")))
 
 (defun yt-elfeed/--write (file content)
@@ -603,29 +738,38 @@ again only fills the gaps."
   (interactive)
   (let ((dirs (yt-elfeed/--channel-dirs)))
     (dolist (d dirs)
-      (yt-elfeed/--write (expand-file-name "feed.xml" d) (yt-elfeed/--rss d)))
+      (yt-elfeed/--write
+       (expand-file-name "feed.xml" d) (yt-elfeed/--rss d)))
     (yt-elfeed/--write
      (expand-file-name "podcasts.opml" yt-elfeed/audio-directory)
-     (concat "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<opml version=\"2.0\">\n"
-             "<head><title>YouTube (yt-elfeed)</title></head>\n<body>\n"
-             (mapconcat (lambda (d)
-                          (format "<outline type=\"rss\" text=\"%s\" xmlUrl=\"%sfeed.xml\"/>\n"
-                                  (yt-elfeed/--xml (file-name-nondirectory d))
-                                  (yt-elfeed/--channel-url d)))
-                        dirs "")
-             "</body>\n</opml>\n"))
+     (concat
+      "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<opml version=\"2.0\">\n"
+      "<head><title>YouTube (yt-elfeed)</title></head>\n<body>\n"
+      (mapconcat
+       (lambda (d)
+         (format
+          "<outline type=\"rss\" text=\"%s\" xmlUrl=\"%sfeed.xml\"/>\n"
+          (yt-elfeed/--xml (file-name-nondirectory d))
+          (yt-elfeed/--channel-url d)))
+       dirs
+       "")
+      "</body>\n</opml>\n"))
     (yt-elfeed/--write
      (expand-file-name "index.html" yt-elfeed/audio-directory)
-     (concat "<!doctype html><meta charset=\"utf-8\">"
-             "<meta name=\"viewport\" content=\"width=device-width\">"
-             "<title>Podcasts YouTube</title><h1>Podcasts YouTube</h1>"
-             "<p>Appui long sur un lien → copier, puis AntennaPod → Ajouter un podcast → par URL.</p><ul>"
-             (mapconcat (lambda (d)
-                          (let ((u (concat (yt-elfeed/--channel-url d) "feed.xml")))
-                            (format "<li><a href=\"%s\">%s</a><br><code>%s</code></li>"
-                                    u (yt-elfeed/--xml (file-name-nondirectory d)) u)))
-                        dirs "")
-             "</ul><p><a href=\"podcasts.opml\">podcasts.opml</a></p>"))
+     (concat
+      "<!doctype html><meta charset=\"utf-8\">"
+      "<meta name=\"viewport\" content=\"width=device-width\">"
+      "<title>Podcasts YouTube</title><h1>Podcasts YouTube</h1>"
+      "<p>Appui long sur un lien → copier, puis AntennaPod → Ajouter un podcast → par URL.</p><ul>"
+      (mapconcat
+       (lambda (d)
+         (let ((u
+                (concat (yt-elfeed/--channel-url d) "feed.xml")))
+           (format "<li><a href=\"%s\">%s</a><br><code>%s</code></li>"
+                   u (yt-elfeed/--xml (file-name-nondirectory d)) u)))
+       dirs
+       "")
+      "</ul><p><a href=\"podcasts.opml\">podcasts.opml</a></p>"))
     (when (called-interactively-p 'interactive)
       (message "yt-elfeed: %d podcast feed(s) written" (length dirs)))
     dirs))
@@ -641,20 +785,32 @@ again only fills the gaps."
   (make-process
    :name "yt-elfeed-rsync"
    :buffer (get-buffer-create yt-elfeed/buffer)
-   :command (list "rsync" "-rt" "--chmod=D755,F644"
-                  "--exclude=*.meta.json" "--exclude=.*"
-                  "--exclude=*.part" "--exclude=*.ytdl" "--exclude=*.webm"
-                  (file-name-as-directory (expand-file-name yt-elfeed/audio-directory))
-                  yt-elfeed/podcast-target)
-   :sentinel (lambda (proc _event)
-               (unless (process-live-p proc)
-                 (if (zerop (process-exit-status proc))
-                     (progn (yt-elfeed/--log "✔ published → %s" yt-elfeed/podcast-base-url)
-                            (message "yt-elfeed: podcasts published → %sindex.html"
-                                     yt-elfeed/podcast-base-url))
-                   (yt-elfeed/--log "✘ rsync exited %d" (process-exit-status proc))
-                   (message "yt-elfeed: podcast publish FAILED — see %s"
-                            yt-elfeed/buffer))))))
+   :command
+   (list
+    "rsync"
+    "-rt"
+    "--chmod=D755,F644"
+    "--exclude=*.meta.json"
+    "--exclude=.*"
+    "--exclude=*.part"
+    "--exclude=*.ytdl"
+    "--exclude=*.webm"
+    (file-name-as-directory
+     (expand-file-name yt-elfeed/audio-directory))
+    yt-elfeed/podcast-target)
+   :sentinel
+   (lambda (proc _event)
+     (unless (process-live-p proc)
+       (if (zerop (process-exit-status proc))
+           (progn
+             (yt-elfeed/--log "✔ published → %s"
+                              yt-elfeed/podcast-base-url)
+             (message "yt-elfeed: podcasts published → %sindex.html"
+                      yt-elfeed/podcast-base-url))
+         (yt-elfeed/--log "✘ rsync exited %d"
+                          (process-exit-status proc))
+         (message "yt-elfeed: podcast publish FAILED — see %s"
+                  yt-elfeed/buffer))))))
 
 ;;;; Automatic downloads
 
@@ -663,9 +819,11 @@ again only fills the gaps."
   (and (memq yt-elfeed/auto-tag (elfeed-entry-tags entry))
        (not (memq 'mp3 (elfeed-entry-tags entry)))
        (yt-elfeed/--youtube-entry-p entry)
-       (not (and yt-elfeed/auto-skip-shorts
-                 (string-match-p "/shorts/" (elfeed-entry-link entry))))
-       (< (yt-elfeed/--age entry) (* 86400 yt-elfeed/auto-max-age-days))))
+       (not
+        (and yt-elfeed/auto-skip-shorts
+             (string-match-p "/shorts/" (elfeed-entry-link entry))))
+       (< (yt-elfeed/--age entry)
+          (* 86400 yt-elfeed/auto-max-age-days))))
 
 (defun yt-elfeed/--age (entry)
   "Seconds since ENTRY was published."
@@ -691,7 +849,8 @@ Entries younger than `yt-elfeed/auto-min-age-hours' are tagged
         (yt-elfeed/--enqueue entry)
       (elfeed-tag entry 'audio-pending)
       (yt-elfeed/--log "⏸ pending (< %dh) %s"
-                       yt-elfeed/auto-min-age-hours (elfeed-entry-title entry)))))
+                       yt-elfeed/auto-min-age-hours
+                       (elfeed-entry-title entry)))))
 
 (defun yt-elfeed/process-pending ()
   "Queue the `audio-pending' entries that are now old enough."
@@ -699,17 +858,22 @@ Entries younger than `yt-elfeed/auto-min-age-hours' are tagged
   (require 'elfeed)
   (let ((horizon (* 86400 yt-elfeed/auto-max-age-days))
         (n 0))
-    (with-elfeed-db-visit (entry _feed)
-      ;; The index is sorted newest first: stop past the age window.
-      (when (> (yt-elfeed/--age entry) horizon)
-        (elfeed-db-return))
-      (when (and (memq 'audio-pending (elfeed-entry-tags entry))
-                 (yt-elfeed/--ripe-p entry)
-                 (not (memq entry yt-elfeed/--queue)))
-        (yt-elfeed/--enqueue entry)
-        (setq n (1+ n))))
+    (with-elfeed-db-visit
+     (entry _feed)
+     ;; The index is sorted newest first: stop past the age window.
+     (when (> (yt-elfeed/--age entry) horizon)
+       (elfeed-db-return))
+     (when (and (memq 'audio-pending (elfeed-entry-tags entry))
+                (yt-elfeed/--ripe-p entry)
+                (not (memq entry yt-elfeed/--queue)))
+       (yt-elfeed/--enqueue entry)
+       (setq n (1+ n))))
     (when (called-interactively-p 'interactive)
-      (message "yt-elfeed: %d pending entr%s queued" n (if (= n 1) "y" "ies")))
+      (message "yt-elfeed: %d pending entr%s queued"
+               n
+               (if (= n 1)
+                   "y"
+                 "ies")))
     n))
 
 (defun yt-elfeed/update-auto-feeds ()
@@ -718,7 +882,8 @@ Entries younger than `yt-elfeed/auto-min-age-hours' are tagged
   (require 'elfeed)
   (require 'elfeed-org)
   (let ((rmh-elfeed-org-files (list yt-elfeed/org-file)))
-    (rmh-elfeed-org-process rmh-elfeed-org-files rmh-elfeed-org-tree-id))
+    (rmh-elfeed-org-process
+     rmh-elfeed-org-files rmh-elfeed-org-tree-id))
   (dolist (feed elfeed-feeds)
     (when (and (consp feed) (memq yt-elfeed/auto-tag (cdr feed)))
       (elfeed-update-feed (car feed)))))
@@ -726,18 +891,22 @@ Entries younger than `yt-elfeed/auto-min-age-hours' are tagged
 (defvar yt-elfeed/--timer nil)
 
 (when yt-elfeed/auto-update-interval
-  (when (timerp yt-elfeed/--timer) (cancel-timer yt-elfeed/--timer))
+  (when (timerp yt-elfeed/--timer)
+    (cancel-timer yt-elfeed/--timer))
   (setq yt-elfeed/--timer
-        (run-at-time 300 yt-elfeed/auto-update-interval
-                     (lambda ()
-                       (with-demoted-errors "yt-elfeed: %S"
-                         (yt-elfeed/process-pending)
-                         (yt-elfeed/update-auto-feeds))))))
+        (run-at-time
+         300 yt-elfeed/auto-update-interval
+         (lambda ()
+           (with-demoted-errors "yt-elfeed: %S"
+             (yt-elfeed/process-pending)
+             (yt-elfeed/update-auto-feeds))))))
 
 (with-eval-after-load 'elfeed
   (add-hook 'elfeed-new-entry-hook #'yt-elfeed/--on-new-entry 90)
-  (define-key elfeed-search-mode-map (kbd "A") #'yt-elfeed/download-audio)
-  (define-key elfeed-show-mode-map (kbd "A") #'yt-elfeed/download-audio))
+  (define-key
+   elfeed-search-mode-map (kbd "A") #'yt-elfeed/download-audio)
+  (define-key
+   elfeed-show-mode-map (kbd "A") #'yt-elfeed/download-audio))
 
 (provide 'yt-elfeed)
 ;;; yt-elfeed.el ends here

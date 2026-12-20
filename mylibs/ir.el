@@ -19,32 +19,37 @@
   :type 'integer
   :group 'ir-calcul)
 
-(defun calculer-ir (revenu parts &optional seuils tauxs plafond-avantage)
+(defun calculer-ir
+    (revenu parts &optional seuils tauxs plafond-avantage)
   "Calcule l'impôt sur le revenu pour REVENUE et PARTS fiscales.
 Utilise `ir-bareme-seuils`, `ir-bareme-tauxs`, et `ir-plafond-quotient-familial`
 sauf si des arguments personnalisés sont fournis."
   (let* ((seuils (or seuils ir-bareme-seuils))
-         (tauxs  (or tauxs  ir-bareme-tauxs))
-         (plafond-avantage (or plafond-avantage ir-plafond-quotient-familial))
+         (tauxs (or tauxs ir-bareme-tauxs))
+         (plafond-avantage
+          (or plafond-avantage ir-plafond-quotient-familial))
          (quotient (/ revenu parts))
          (impot-par-part 0)
          (impot-total 0))
 
     ;; Impôt par part par tranche
-    (cl-loop for i from 0 to (- (length seuils) 2) do
-             (let* ((inf (nth i seuils))
-                    (sup (nth (1+ i) seuils))
-                    (taux (nth i tauxs)))
-               (when (> quotient inf)
-                 (setq impot-par-part
-                       (+ impot-par-part (* (min (- quotient inf) (- sup inf)) taux))))))
+    (cl-loop
+     for i from 0 to (- (length seuils) 2) do
+     (let* ((inf (nth i seuils))
+            (sup (nth (1+ i) seuils))
+            (taux (nth i tauxs)))
+       (when (> quotient inf)
+         (setq impot-par-part
+               (+ impot-par-part
+                  (* (min (- quotient inf) (- sup inf)) taux))))))
 
     ;; Dernière tranche
     (let ((dernier-seuil (car (last seuils)))
           (dernier-taux (car (last tauxs))))
       (when (> quotient dernier-seuil)
         (setq impot-par-part
-              (+ impot-par-part (* (- quotient dernier-seuil) dernier-taux)))))
+              (+ impot-par-part
+                 (* (- quotient dernier-seuil) dernier-taux)))))
 
     (setq impot-total (* impot-par-part parts))
 
@@ -56,25 +61,31 @@ sauf si des arguments personnalisés sont fournis."
               (impot-ref 0))
 
           ;; Référence : 2 parts
-          (cl-loop for i from 0 to (- (length seuils) 2) do
-                   (let* ((inf (nth i seuils))
-                          (sup (nth (1+ i) seuils))
-                          (taux (nth i tauxs)))
-                     (when (> quotient-ref inf)
-                       (setq impot-ref
-                             (+ impot-ref (* (min (- quotient-ref inf) (- sup inf)) taux))))))
+          (cl-loop
+           for i from 0 to (- (length seuils) 2) do
+           (let* ((inf (nth i seuils))
+                  (sup (nth (1+ i) seuils))
+                  (taux (nth i tauxs)))
+             (when (> quotient-ref inf)
+               (setq impot-ref
+                     (+ impot-ref
+                        (* (min (- quotient-ref inf) (- sup inf))
+                           taux))))))
 
           (let ((dernier-seuil (car (last seuils)))
                 (dernier-taux (car (last tauxs))))
             (when (> quotient-ref dernier-seuil)
               (setq impot-ref
-                    (+ impot-ref (* (- quotient-ref dernier-seuil) dernier-taux)))))
+                    (+ impot-ref
+                       (* (- quotient-ref dernier-seuil)
+                          dernier-taux)))))
 
           (setq impot-ref (* impot-ref parts-base))
 
           ;; Appliquer plafonnement
-          (let* ((gain (- impot-ref impot-total))
-                 (plafond (* plafond-avantage (* 2 parts-sup)))) ; demi-parts
+          (let*
+              ((gain (- impot-ref impot-total))
+               (plafond (* plafond-avantage (* 2 parts-sup)))) ; demi-parts
             (when (> gain plafond)
               (setq impot-total (- impot-ref plafond)))))))
 

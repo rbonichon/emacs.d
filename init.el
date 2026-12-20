@@ -48,7 +48,11 @@
         "vacances-scolaires"
         "rb-gcal"
         "yt-elfeed"
-        "pesees"))
+        "pesees"
+        "ox-tufte-fr"
+        "mu4e-gmail-labels"
+        "gmail-offload"
+        "ai-agents"))
 
 (cl-loop
  for lib in my-libraries

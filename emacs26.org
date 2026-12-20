@@ -1440,6 +1440,21 @@ polling timer saves the DB when the fetch queue drains."
                  (message "rb/elfeed-update-and-save: db saved at %s"
                           (format-time-string "%F %T")))))))
 
+    (defun rb/elfeed-save-and-update ()
+      "Save the in-memory db, then fetch all feeds and save again when done.
+`rb/elfeed-update-and-save' reloads the db from disk first, which would
+drop unsaved tag changes made in the search buffer."
+      (interactive)
+      (elfeed-db-save)
+      (rb/elfeed-update-and-save)
+      (message "elfeed: db saved, fetching feeds…"))
+
+    (defun rb/elfeed-save-db ()
+      "Save the elfeed db to disk."
+      (interactive)
+      (elfeed-db-save)
+      (message "elfeed: db saved at %s" (format-time-string "%T")))
+
     (defvar rb/browsers
       '(("EWW"      . eww-browse-url)
         ("Firefox"  . browse-url-firefox)
@@ -1649,11 +1664,130 @@ hides entries tagged =yt=; ~t~ toggles them in the current filter.
                       (append (delete "+yt" terms) '("-yt")))
                     " "))))
 
+  ;; Filter builder: each term of `elfeed-search-filter' toggled on its own.
+  (defun rb/elfeed-filter--terms ()
+    (split-string elfeed-search-filter))
+
+  (defun rb/elfeed-filter--set (terms)
+    (elfeed-search-set-filter (string-join terms " ")))
+
+  (defun rb/elfeed-filter--age-p (term)
+    (string-prefix-p "@" term))
+
+  (defun rb/elfeed-filter-set-age (age)
+    "Make AGE (e.g. \"@6-months-ago\") the only date term; nil drops it.
+  Choosing the age already in place drops it too."
+    (let* ((terms (rb/elfeed-filter--terms))
+           (age (unless (member age terms) age)))
+      (rb/elfeed-filter--set
+       (append (and age (list age))
+               (seq-remove #'rb/elfeed-filter--age-p terms)))))
+
+  (defun rb/elfeed-filter--tag-state (tag)
+    "Return `+' or `-' when TAG is required or excluded by the filter."
+    (let ((terms (rb/elfeed-filter--terms)))
+      (cond ((member (concat "+" tag) terms) '+)
+            ((member (concat "-" tag) terms) '-))))
+
+  (defun rb/elfeed-filter-cycle-tag (tag)
+    "Cycle TAG in the filter: absent → +TAG → -TAG → absent."
+    (interactive
+     (list (completing-read "Tag: " (elfeed-db-get-all-tags) nil t)))
+    (let ((state (rb/elfeed-filter--tag-state tag))
+          (terms (seq-remove (lambda (s) (member s (list (concat "+" tag)
+                                                         (concat "-" tag))))
+                             (rb/elfeed-filter--terms))))
+      (rb/elfeed-filter--set
+       (pcase state
+         ('nil (append terms (list (concat "+" tag))))
+         ('+   (append terms (list (concat "-" tag))))
+         ('-   terms)))))
+
+  (defun rb/elfeed-filter--tag-desc (tag)
+    (let ((state (rb/elfeed-filter--tag-state tag)))
+      (concat tag " "
+              (propertize (pcase state ('+ "[+]") ('- "[-]") (_ "[ ]"))
+                          'face (if state 'transient-value
+                                  'transient-inactive-value)))))
+
+  (defun rb/elfeed-filter--age-desc (label age)
+    (concat label " "
+            (if (if age
+                    (member age (rb/elfeed-filter--terms))
+                  (not (seq-some #'rb/elfeed-filter--age-p
+                                 (rb/elfeed-filter--terms))))
+                (propertize "(*)" 'face 'transient-value)
+              (propertize "( )" 'face 'transient-inactive-value))))
+
+  (defmacro rb/elfeed-define-tag-toggle (tag)
+    "Define `rb/elfeed-filter-cycle-TAG', a command cycling TAG."
+    `(defun ,(intern (format "rb/elfeed-filter-cycle-%s" tag)) ()
+       ,(format "Cycle tag %s in the elfeed filter: +, -, absent." tag)
+       (interactive)
+       (rb/elfeed-filter-cycle-tag ,tag)))
+
+  (rb/elfeed-define-tag-toggle "unread")
+  (rb/elfeed-define-tag-toggle "emacs")
+  (rb/elfeed-define-tag-toggle "music")
+  (rb/elfeed-define-tag-toggle "yt")
+  (rb/elfeed-define-tag-toggle "sx")
+  (rb/elfeed-define-tag-toggle "maybe_later")
+
+  (defun rb/elfeed-filter-age-6 ()
+    "Toggle the 6-months date window."
+    (interactive)
+    (rb/elfeed-filter-set-age "@6-months-ago"))
+
+  (defun rb/elfeed-filter-age-12 ()
+    "Toggle the 12-months date window."
+    (interactive)
+    (rb/elfeed-filter-set-age "@12-months-ago"))
+
+  (defun rb/elfeed-filter-age-all ()
+    "Drop any date window from the filter."
+    (interactive)
+    (rb/elfeed-filter--set (seq-remove #'rb/elfeed-filter--age-p
+                                       (rb/elfeed-filter--terms))))
+
+  (transient-define-prefix rb/elfeed-filter-menu ()
+    "Build the elfeed search filter term by term, bound to `f'.
+  Tags cycle +tag → -tag → absent."
+    [:description
+     (lambda () (concat "Filter: "
+                        (propertize elfeed-search-filter 'face 'transient-value)))
+     ["Age"
+      ("6" rb/elfeed-filter-age-6 :transient t
+       :description (lambda () (rb/elfeed-filter--age-desc "6 months" "@6-months-ago")))
+      ("1" rb/elfeed-filter-age-12 :transient t
+       :description (lambda () (rb/elfeed-filter--age-desc "12 months" "@12-months-ago")))
+      ("a" rb/elfeed-filter-age-all :transient t
+       :description (lambda () (rb/elfeed-filter--age-desc "All time" nil)))]
+     ["Tags"
+      ("u" rb/elfeed-filter-cycle-unread :transient t
+       :description (lambda () (rb/elfeed-filter--tag-desc "unread")))
+      ("l" rb/elfeed-filter-cycle-maybe_later :transient t
+       :description (lambda () (rb/elfeed-filter--tag-desc "maybe_later")))
+      ("e" rb/elfeed-filter-cycle-emacs :transient t
+       :description (lambda () (rb/elfeed-filter--tag-desc "emacs")))
+      ("m" rb/elfeed-filter-cycle-music :transient t
+       :description (lambda () (rb/elfeed-filter--tag-desc "music")))
+      ("v" rb/elfeed-filter-cycle-yt :transient t
+       :description (lambda () (rb/elfeed-filter--tag-desc "yt")))
+      ("x" rb/elfeed-filter-cycle-sx :transient t
+       :description (lambda () (rb/elfeed-filter--tag-desc "sx")))
+      ("t" "Other tag…" rb/elfeed-filter-cycle-tag :transient t)]
+     ["Whole filter"
+      ("c" "Default"     elfeed-search-clear-filter :transient t)
+      ("s" "Live filter" elfeed-search-live-filter)
+      ("S" "Set filter"  elfeed-search-set-filter)
+      ("q" "Done"        transient-quit-one)]])
+
   (transient-define-prefix rb/elfeed-menu ()
     "Dispatch menu for `elfeed-search-mode', bound to `?'."
     [["Filter"
       ("s"   "Live filter"      elfeed-search-live-filter)
       ("S"   "Set filter"       elfeed-search-set-filter)
+      ("f"   "Build filter…"    rb/elfeed-filter-menu)
       ("c"   "Default (no yt)"  elfeed-search-clear-filter :transient t)
       ("t"   "Toggle yt"        rb/elfeed-filter-toggle-youtube :transient t)]
      ["Presets"
@@ -1675,7 +1809,9 @@ hides entries tagged =yt=; ~t~ toggles them in the current filter.
       ("A"   "Download audio"   yt-elfeed/download-audio)]
      ["Feeds"
       ("g"   "Refresh"          elfeed-search-update--force :transient t)
-      ("G"   "Fetch"            elfeed-search-fetch :transient t)]
+      ("G"   "Fetch"            elfeed-search-fetch :transient t)
+      ("U"   "Save & update"    rb/elfeed-save-and-update :transient t)
+      ("w"   "Save db"          rb/elfeed-save-db :transient t)]
      ["Quit"
       ("q"   "Save & exit"      rb/elfeed-save-db-and-exit)
       ("h"   "Describe mode"    describe-mode)]]
@@ -1701,6 +1837,9 @@ hides entries tagged =yt=; ~t~ toggles them in the current filter.
              ("@" . rb/elfeed-mark-for-later)
              ("B" . rb/elfeed-open-in-browser)
              ("?" . rb/elfeed-menu)
+             ("f" . rb/elfeed-filter-menu)
+             ("U" . rb/elfeed-save-and-update)
+             ("w" . rb/elfeed-save-db)
              ("e" . rb/elfeed-filter-emacs)
              ("d" . rb/elfeed-filter-year)
              ("m" . rb/elfeed-filter-music)
@@ -2070,7 +2209,16 @@ itself, so the context only carries the text."
                   mu4e-change-filenames-when-moving t ; needed for mbsync
                   mu4e-update-interval (* 5 60)
                   mu4e-attachment-dir (expand-file-name "~/Downloads/attachments")
-                  mu4e-compose-format-flowed t)
+                  mu4e-compose-format-flowed t
+                  ;; silence the "user-mail-address is not part of mu's addresses" tip
+                  mu4e-main-hide-personal-addresses t
+                  ;; default columns plus labels (set with `l', cleared with `L')
+                  mu4e-headers-fields '((:human-date   . 12)
+                                        (:flags        .  6)
+                                        (:mailing-list . 10)
+                                        (:from         . 22)
+                                        (:labels       . 12)
+                                        (:subject      . nil)))
 
             ;; mu4e sets `default-directory' to `mu4e-attachment-dir' in view and
             ;; compose buffers; if it does not exist, every `call-process' from

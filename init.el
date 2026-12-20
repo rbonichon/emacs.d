@@ -52,7 +52,8 @@
         "ox-tufte-fr"
         "mu4e-gmail-labels"
         "gmail-offload"
-        "ai-agents"))
+        "ai-agents"
+        "config-reload"))
 
 (cl-loop
  for lib in my-libraries

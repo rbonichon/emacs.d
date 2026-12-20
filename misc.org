@@ -55,8 +55,8 @@
   (defun timestamp ()
      (interactive)
      (comment-dwim ())
-     (insert datestamp)
-     (insert (format-time-string "at %H:%M"))
+     (datestamp)
+     (insert (format-time-string " at %H:%M"))
      )
 
   (defun close-and-kill-next-pane ()
@@ -260,7 +260,7 @@
       (message (format "OCaml looking at %s" (thing-at-point 'symbol)))
       ;; Assume we're looking at the symbole we want to export
       ;; An improvement here would be to search for the name of the enclosing function/module/type definition
-      (let (ocaml-identifier (thing-at-point 'symbol))
+      (let ((ocaml-identifier (thing-at-point 'symbol)))
         (tuareg-beginning-of-defun)
         (let ((kw (thing-at-point 'symbol))
               (msitfor merlin-allow-sit-for)

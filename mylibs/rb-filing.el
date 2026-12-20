@@ -33,7 +33,7 @@
 ;;   - `rb-filing-sweep' files whole directories, on a timer with
 ;;     `rb-filing-auto-mode' or on file system events with `rb-filing-watch-mode'.
 ;;
-;; This file only defines things; see the Dired section of emacs26.org for the
+;; This file only defines things; see the Dired section of emacs.org for the
 ;; keybinding, the Dired options `R' needs, and the sweeper being turned on.
 ;; Everything the sweep does is appended to `rb-filing-log-buffer-name'.
 

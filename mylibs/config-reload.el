@@ -29,7 +29,7 @@
   :group 'initialization)
 
 (defcustom rb/config-reload-files
-  '("init.el" "emacs26.org" "orgmode.org" "misc.org")
+  '("init.el" "emacs.org" "orgmode.org" "misc.org")
   "Files of `user-emacs-directory' whose change triggers a reload.
 The .el files tangled from the org files are not listed: the reload
 itself writes them."

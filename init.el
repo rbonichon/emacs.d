@@ -13,7 +13,7 @@
 ;; (load-file "~/.emacs.d/early-init.el")
 
 (eval-after-load 'org
-  (org-babel-load-file "~/.emacs.d/emacs26.org"))
+  (org-babel-load-file "~/.emacs.d/emacs.org"))
 
 (eval-after-load 'org
   (org-babel-load-file "~/.emacs.d/orgmode.org"))

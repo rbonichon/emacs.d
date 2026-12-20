@@ -12,14 +12,14 @@
 ;;       installed are offered (claude-agent-acp, codex-acp, pi-acp, opencode,
 ;;       vibe-acp, kimi); the adapters come from nix-config, home/modules/
 ;;       llm-agents.nix (`programs.llm-agents.acp.enable').
-;;   gptel : API backends beside the Claude one from emacs26.org — Mistral,
+;;   gptel : API backends beside the Claude one from emacs.org — Mistral,
 ;;       DeepSeek, Z.ai (GLM Coding Plan), Moonshot (Kimi), OpenRouter.
 ;;       Model lists are fetched from each provider: `rb-ai-gptel-refresh-models'.
 ;;
 ;; Packages come from nix-config (home/modules/emacs.nix): agent-shell from
 ;; nixpkgs, claude-code-ide through nvfetcher.  Hence `:ensure nil'.
 ;;
-;; Keys never live here: auth-source (emacs26.org, « Authentication »), in
+;; Keys never live here: auth-source (emacs.org, « Authentication »), in
 ;; practice one line per API host in ~/.authinfo.gpg, like the Anthropic key:
 ;;   machine api.mistral.ai password KEY
 ;;   api.anthropic.com  api.mistral.ai  api.deepseek.com  api.z.ai
@@ -174,13 +174,13 @@ The starter models only make the backend selectable; run
   )
 
 (defun rb-ai--add-claude-models ()
-  "Offer the current Claude models in the Claude backend of emacs26.org."
+  "Offer the current Claude models in the Claude backend of emacs.org."
   (when-let* ((claude (alist-get "Claude" gptel--known-backends nil nil #'equal)))
     (setf (gptel-backend-models claude)
           (seq-uniq (append '(claude-opus-5-5 claude-sonnet-5-5 claude-haiku-5-5)
                             (gptel-backend-models claude))))))
 
-;; The Claude backend is created by emacs26.org, possibly after this file.
+;; The Claude backend is created by emacs.org, possibly after this file.
 (if after-init-time
     (rb-ai--add-claude-models)
   (add-hook 'after-init-hook #'rb-ai--add-claude-models))

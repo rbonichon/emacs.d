@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 ;; Thin wrapper over autorandr command
 
 (defun autorandr-timestamp ()

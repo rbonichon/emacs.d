@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 (require 'f)
 
 (defun loopless/admin-things-to-do ()

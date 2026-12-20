@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 (require 'rg)
 
 (defun org-rg-search (pattern)

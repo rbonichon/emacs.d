@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 ;; gh based utilities
 
 (defun get-resources (repo resource-type)

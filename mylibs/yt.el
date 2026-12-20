@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 (require 'auth-source)
 (require 'org)
 (require 's)

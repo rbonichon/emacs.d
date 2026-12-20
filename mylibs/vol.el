@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 ;; Thin wrapper over the vol command 
 
 (defun vol-timestamp ()

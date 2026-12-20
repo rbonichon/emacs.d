@@ -1,3 +1,8 @@
+;;; -*- lexical-binding: t; -*-
+;; The lets below bind org-agenda's and org-super-agenda's own settings
+;; around a call: that needs them special in this file.
+(defvar org-agenda-span)
+(defvar org-super-agenda-groups)
 (org-super-agenda-mode)
 (let ((org-super-agenda-groups
        '((:log t)                       ; Automatically named "Log"

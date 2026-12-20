@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 ;; Mortgage Calculator Functions
 ;; Common utility functions and mortgage calculations
 

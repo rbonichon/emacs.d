@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 ;; cra.el -- generation of Compte Rendu d'Activites
 
 ;; Author: Richard Bonichon <richard.bonichon@gmail.com>

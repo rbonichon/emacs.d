@@ -2,7 +2,7 @@
 
 
 #+BEGIN_SRC emacs-lisp
-  ;;auto-open and auto-load central conf file
+  ;;auto-open and auto-load central conf file  -*- lexical-binding: t; -*-
   (defvar my/emacs-configuration-file
     "~/.emacs.d/emacs.org"
     "Location of main Emacs configuration file")

@@ -20,7 +20,7 @@
 
 
 #+begin_src emacs-lisp
-;; Emacs configuration file
+;; Emacs configuration file  -*- lexical-binding: t; -*-
 ;; Generic options
 ;; Do not write anything at startup
 (setq inhibit-startup-screen t)

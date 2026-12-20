@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 (require 'hydra)
 
 (defun rb/org-refile-subtree (section-name)

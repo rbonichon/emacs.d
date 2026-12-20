@@ -5,7 +5,7 @@ https://hugocisneros.com/org-config/
 * Org itself
 
 #+BEGIN_SRC emacs-lisp
-  ;;Org mode
+  ;;Org mode  -*- lexical-binding: t; -*-
   ;;
 
   ;; (defun org-mode-reftex-setup ()

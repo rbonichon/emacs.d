@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 ;;(load-file "~/.emacs.d/rb-theme.el")
 
 ;; Emacs configuration file

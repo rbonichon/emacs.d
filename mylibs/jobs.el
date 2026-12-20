@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 (require 'plz)
 (require 'dom)
 

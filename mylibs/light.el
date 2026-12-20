@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 ;; Thin wrapper over the light command 
 
 (defun light-timestamp ()

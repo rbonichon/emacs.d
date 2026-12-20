@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 (require 'plz)
 
 (defvar coingecko-api-base-uri "https://api.coingecko.com/api/v3")

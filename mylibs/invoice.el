@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 
 (defvar invoice-templates-directory "~/loopless/invoicing")
 

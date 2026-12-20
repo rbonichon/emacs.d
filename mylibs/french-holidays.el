@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 ; To show French holidays (and only those) in your Emacs calendar,
 ; put the following lines into your .emacs:
 ;   (require 'french-holidays)

@@ -1,9 +1,10 @@
+;;; -*- lexical-binding: t; -*-
 ;; TODO: possibly return the gist link to share later
 (defun gh--create-gist (filename &optional descr)
   "docstring"
   (let* ((descr
           (or descr (completing-read "Description: " nil)))
-         (cmd (format "gh gist create %s -d %S" tmpfile descr))
+         (cmd (format "gh gist create %s -d %S" filename descr))
          )
     (message (format "Running gh command: %s" cmd))
     (async-shell-command cmd)

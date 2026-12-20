@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 (require 'transient)
 (require 'vol)
 (require 'light)

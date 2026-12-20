@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 (defun wf--get-task ()
   "Retrieve the task from the current org heading.
 

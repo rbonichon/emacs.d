@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 ;;; Describe the state of the OS
 
 (defvar os-buffer "*OS" "Name of buffer to display the contents")

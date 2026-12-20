@@ -1,3 +1,4 @@
+;;; -*- lexical-binding: t; -*-
 (defun emit-work-experience (wexp)
   "docstring"
   )

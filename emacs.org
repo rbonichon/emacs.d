@@ -3458,13 +3458,10 @@ hook was also on a misspelt =nix-ts-qmode-hook= and never ran.)
    :config
    (progn
      (yas-reload-all)
-     (setq
-      yas-snippet-dirs
-      (append
-       yas-snippet-dirs
-       '("~/.emacs.d/snippets"
-         "~/.emacs.d/yasnippets" ;; The original one this is a soft link
-         )))
+     ;; add-to-list, not append: a configuration reload runs this again.
+     (add-to-list 'yas-snippet-dirs "~/.emacs.d/snippets" t)
+     ;; The original one this is a soft link
+     (add-to-list 'yas-snippet-dirs "~/.emacs.d/yasnippets" t)
      (yas-global-mode 1)))
   #+end_src
 

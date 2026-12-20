@@ -185,16 +185,29 @@ their version, so `load-path' is rebuilt from NEW's, as at startup and
 at the position OLD's held; other lists only swap the prefix."
   (let ((changed nil)
         (elpa (expand-file-name "share/emacs/site-lisp/elpa" new)))
-    (dolist (entry load-history)
-      (let ((file (car entry)))
-        ;; Not site-lisp/subdirs.el nor site-start.el: generated anew
-        ;; for every packages directory, and loaded once at startup.
-        (when (and (stringp file) (string-prefix-p old file)
-                   (not (member (file-name-base file) '("subdirs" "site-start"))))
-          (let ((same (concat new (substring file (length old)))))
-            (unless (and (file-exists-p same)
-                         (equal (file-truename file) (file-truename same)))
-              (push (file-name-base file) changed))))))
+    ;; A library loaded from OLD whose file in NEW is the same (same store
+    ;; path behind the link) is recorded as loaded from NEW: Emacs 31's
+    ;; `require-with-check' (eglot requiring project, …) errors when a
+    ;; feature's file differs from the one `load-path' finds now.
+    (setq load-history
+          (mapcar
+           (lambda (entry)
+             (let ((file (car entry)))
+               (if (not (and (stringp file) (string-prefix-p old file)))
+                   entry
+                 (let ((same (concat new (substring file (length old)))))
+                   (cond
+                    ((and (file-exists-p same)
+                          (equal (file-truename file) (file-truename same)))
+                     (cons same (cdr entry)))
+                    ;; Not site-lisp/subdirs.el nor site-start.el: generated
+                    ;; anew for every packages directory, loaded once.
+                    ((member (file-name-base file) '("subdirs" "site-start"))
+                     entry)
+                    (t
+                     (push (file-name-base file) changed)
+                     entry))))))
+           load-history))
     (let* ((pos (seq-position load-path old #'string-prefix-p))
            (kept (seq-remove (lambda (d) (string-prefix-p old d)) load-path))
            (site-lisp (expand-file-name "share/emacs/site-lisp" new))
@@ -210,6 +223,14 @@ at the position OLD's held; other lists only swap the prefix."
     (setq native-comp-eln-load-path
           (rb/config--swap-prefix old new native-comp-eln-load-path))
     (setq exec-path (rb/config--swap-prefix old new exec-path))
+    ;; Package directories kept as paths by packages already loaded.
+    (defvar yas-snippet-dirs)
+    (when (boundp 'yas-snippet-dirs)
+      (setq yas-snippet-dirs (rb/config--swap-prefix old new yas-snippet-dirs)))
+    (defvar yasnippet-snippets-dir)
+    (when (boundp 'yasnippet-snippets-dir)
+      (setq yasnippet-snippets-dir
+            (car (rb/config--swap-prefix old new (list yasnippet-snippets-dir)))))
     (setenv "PATH" (string-join
                     (rb/config--swap-prefix old new (split-string (getenv "PATH") ":"))
                     ":"))

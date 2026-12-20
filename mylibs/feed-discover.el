@@ -140,7 +140,7 @@ returns, or nil on failure."
   (delq nil
         (mapcar
          (lambda (link)
-           (when-let ((href (dom-attr link 'href)))
+           (when-let* ((href (dom-attr link 'href)))
              (list :url (feed-discover--absolutize href base-url)
                    :title (or (dom-attr link 'title) "")
                    :type (dom-attr link 'type)

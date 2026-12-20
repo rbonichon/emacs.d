@@ -22,7 +22,7 @@
 
 (defun embark-forge--topic-at-point ()
   "Return the forge topic at point as an embark target."
-  (when-let ((topic (forge-topic-at-point)))
+  (when-let* ((topic (forge-topic-at-point)))
     (cons 'forge-topic topic)))
 
 (add-to-list 'embark-target-finders 'embark-forge--topic-at-point)

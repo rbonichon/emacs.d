@@ -108,7 +108,7 @@ for the agent to finish."
 
 (defun pr-review-agent--anchor (section)
   "URL fragment of the comment shown by SECTION, or nil."
-  (when-let ((id (and (slot-exists-p section 'databaseId)
+  (when-let* ((id (and (slot-exists-p section 'databaseId)
                       (oref section databaseId))))
     (if (eq pr-review--forge 'gitlab)
         (format "note_%s" id)
@@ -214,7 +214,7 @@ On a thread heading, the thread's first comment is the one acted on."
            (plist-get c :pr-url) (plist-get c :repo) (plist-get c :number)
            (plist-get c :head) (plist-get c :base))
    (format "Comment: %s\n" (plist-get c :url))
-   (when-let ((loc (plist-get c :location)))
+   (when-let* ((loc (plist-get c :location)))
      (format "Location: %s\n" loc))
    (format "\n%s:\n\n%s\n"
            (if (eq (plist-get c :kind) 'thread) "Review thread" "Comment")
@@ -610,7 +610,7 @@ attribution. Tell me when the file is written and how many comments it has.")))
 
 (defun pr-review-agent--embark-target ()
   "The pr-review comment at point, as an embark target."
-  (when-let ((c (pr-review-agent--comment-at-point)))
+  (when-let* ((c (pr-review-agent--comment-at-point)))
     (let ((s (plist-get c :section)))
       ;; Section bounds are markers or integers depending on how magit
       ;; inserted them; embark wants integers.

@@ -36,7 +36,7 @@
               (elt (car cts))
               (elt_cts (plist-get elt :contents))
               (name (org-element-property :raw-value e))
-              (tech_stack (when-let ((ts (org-element-property :TECHSTACK e))) (s-split " " ts)) 
+              (tech_stack (when-let* ((ts (org-element-property :TECHSTACK e))) (s-split " " ts)) 
                           )
               (descr (org-element-property :descr e))
               )

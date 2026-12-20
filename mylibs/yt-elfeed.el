@@ -185,7 +185,7 @@ consent.youtube.com (the RSS <link> is missing from that page)."
 
 (defun yt-elfeed/--channel-id-via-yt-dlp (url)
   "Ask yt-dlp for the channel id of URL, or nil."
-  (when-let ((yt-dlp (yt-elfeed/--program "yt-dlp")))
+  (when-let* ((yt-dlp (yt-elfeed/--program "yt-dlp")))
     (with-temp-buffer
       (when (zerop (call-process yt-dlp nil '(t nil) nil
                                  "--skip-download" "--playlist-items" "1"
@@ -212,7 +212,7 @@ consent.youtube.com (the RSS <link> is missing from that page)."
                (string-match
                 "application/rss\\+xml\"[^>]*href=\"\\([^\"]+\\)\"" html))
           (match-string 1 html))
-         ((when-let ((id (yt-elfeed/--channel-id-via-yt-dlp url)))
+         ((when-let* ((id (yt-elfeed/--channel-id-via-yt-dlp url)))
             (concat yt-elfeed/feed-prefix "channel_id=" id)))
          (t (user-error "yt-elfeed: no feed found for %s" url))))))))
 
@@ -338,7 +338,7 @@ path, so a buffer-local `exec-path' (envrc) in whatever buffer a timer
 runs in cannot lose it.  A miss is not remembered, so installing the
 tool needs no reload."
   (or (alist-get name yt-elfeed/--programs nil nil #'equal)
-      (when-let ((path (or (executable-find name)
+      (when-let* ((path (or (executable-find name)
                            ;; The global value, in case this buffer's
                            ;; envrc `exec-path' shadows it.
                            (let ((exec-path (default-value 'exec-path)))

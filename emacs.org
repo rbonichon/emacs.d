@@ -654,7 +654,7 @@ for myself.
   ;; Enhanced setup with font detection
   (defun my/setup-font-with-fallback ()
     "Setup font with automatic fallback detection."
-    (when-let ((available-font (my/find-available-font)))
+    (when-let* ((available-font (my/find-available-font)))
       (add-to-list 'default-frame-alist `(font . ,available-font))
       (when (display-graphic-p)
         (set-face-attribute 'default nil :font available-font))))
@@ -1306,7 +1306,7 @@ Extensions
                       (s-lines)
                       (mapcar 's-trim))))
       (message "Matches: %s" matches)
-      (when-let (dir (first matches))
+      (when-let* ((dir (first matches)))
         (eshell/cd dir))))
 #+end_src
 
@@ -2585,7 +2585,7 @@ The switch menu also gets a =Magit= entry, and =magit-project-status= replaces
   (defun rb--project-root-and-name ()
     "Return (ROOT . NAME) for the current project.
   Uses project.el, falling back to `default-directory' outside a project."
-    (let ((root (if-let ((proj (project-current)))
+    (let ((root (if-let* ((proj (project-current)))
                     (project-root proj)
                   default-directory)))
       (cons root (file-name-nondirectory (directory-file-name root)))))
@@ -2597,7 +2597,7 @@ The switch menu also gets a =Magit= entry, and =magit-project-status= replaces
   new one."
     (pcase-let ((`(,root . ,name) (rb--project-root-and-name)))
       (let ((bufname (format "*%s %s*" kind name)))
-        (if-let ((buf (and (not arg) (get-buffer bufname))))
+        (if-let* ((buf (and (not arg) (get-buffer bufname))))
             (pop-to-buffer-same-window buf)
           (let ((default-directory root))
             (funcall starter))

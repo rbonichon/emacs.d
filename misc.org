@@ -568,7 +568,7 @@ in Emacs default distribution.
   "Find the project root directory.
 Tries project.el first, then projectile, then falls back to `default-directory'."
   (or (and (fboundp 'project-root)
-           (when-let ((proj (project-current)))
+           (when-let* ((proj (project-current)))
              (project-root proj)))
       (and (fboundp 'projectile-project-root)
            (projectile-project-root))

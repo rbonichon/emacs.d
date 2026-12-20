@@ -1,6 +1,0 @@
-# key: cases
-# name: cases tactic
-# --
-cases ${1:h} with
-| ${2:inl} ${3:h} => ${4:_}
-| ${5:inr} ${6:h} => $0

@@ -1,5 +1,0 @@
-# key: def
-# name: def
-# --
-def ${1:name} ${2:args} : ${3:Type} :=
-  $0

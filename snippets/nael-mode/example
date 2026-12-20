@@ -1,5 +1,0 @@
-# key: ex
-# name: example
-# --
-example ${1:args} : ${2:statement} := by
-  $0

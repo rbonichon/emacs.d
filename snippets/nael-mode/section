@@ -1,8 +1,0 @@
-# key: sec
-# name: section
-# --
-section ${1:Name}
-
-$0
-
-end $1

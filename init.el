@@ -62,6 +62,11 @@
  (let ((library (expand-file-name lib "~/.emacs.d/mylibs") ))
    (load-library library)
    (message "Loaded library %s" library)))
+
+;; Features assembled by nix (~/nix-config/home/modules/emacs): compiled,
+;; and loaded after the org files above, which still configure the
+;; features they require. Absent until the first switch, hence noerror.
+(load (expand-file-name "features/config" user-emacs-directory) t t)
        
 
 ;; Make gc pauses faster by decreasing the threshold.

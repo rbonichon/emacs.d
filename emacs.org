@@ -4467,9 +4467,56 @@ feature.
    claude-code
    :ensure nil
    :demand t
+   :init
+   ;; ghostel rather than eat: eat garbled Claude's output until the window
+   ;; was made sole + fullscreen-toggled in Hyprland.
+   (setq claude-code-terminal-backend 'ghostel)
+   ;; Upstream's "optimization" lets the terminal resize its grid on a
+   ;; height-only change but keeps the new size from the pty, so Claude
+   ;; keeps drawing for the old height. (With ghostel it advises a function
+   ;; ghostel 0.59 no longer has.) Set before the mode installs the advice.
+   (setq claude-code-optimize-window-resize nil)
    :config
    (setq claude-code-prefix-key "C-c c")
    (define-key global-map (kbd "C-c c") claude-code-command-map)
+
+   (declare-function ghostel--adjust-size "ghostel")
+   (declare-function ghostel-force-redraw "ghostel")
+   (defvar ghostel--term)
+   (defun rb/claude-code-redraw (&optional buffer)
+     "Force the Claude process in BUFFER to redraw at its window's size.
+  Nudge the pty one column narrower, then back to the real size, so
+  Claude gets two SIGWINCHes and repaints from scratch (same effect as
+  the sole-window + fullscreen dance)."
+     (interactive)
+     (let* ((buf
+             (or buffer
+                 (if (claude-code--buffer-p (current-buffer))
+                     (current-buffer)
+                   (claude-code--get-or-prompt-for-buffer))))
+            (proc (and buf (get-buffer-process buf)))
+            (win (and buf (get-buffer-window buf t))))
+       (unless (and proc win)
+         (user-error "No visible Claude buffer"))
+       (let ((w (window-max-chars-per-line win))
+             (h (window-body-height win)))
+         (set-process-window-size proc h (max 1 (1- w)))
+         (run-at-time
+          0.15 nil
+          (lambda ()
+            (when (and (buffer-live-p buf) (window-live-p win)
+                       (process-live-p proc))
+              (with-current-buffer buf
+                (set-process-window-size proc h w)
+                (cond
+                 ((bound-and-true-p ghostel--term)
+                  (ghostel--adjust-size win t)
+                  (ghostel-force-redraw))
+                 ((bound-and-true-p eat-terminal)
+                  (let ((inhibit-read-only t))
+                    (eat-term-resize eat-terminal w h)
+                    (eat-term-redisplay eat-terminal)))))))))))
+   (define-key claude-code-command-map (kbd "g") #'rb/claude-code-redraw)
    (claude-code-mode))
 
   ;; Named instances on top of upstream's (C-c c i is upstream's own

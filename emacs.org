@@ -2687,34 +2687,6 @@ The switch menu also gets a =Magit= entry, and =magit-project-status= replaces
        t)))
 #+end_src
 
-* Company
-
-#+begin_src emacs-lisp
-  (use-package
-   company
-   :defer 3
-   :bind
-   (("C-<return>" . company-complete)
-    :map
-    company-active-map
-    ("C-n" . 'company-select-next)
-    ("C-p" . 'company-select-previous))
-   :init
-   ;;      (global-company-mode 1)
-   (setq
-    company-minimum-prefix-length 1
-    company-idle-delay 0.1)
-   ;;          :config
-   ;; broken
-   ;;(add-to-list 'company-backends 'merlin-company-backend)
-   )
-  #+end_src
-
-  #+RESULTS:
-  : company-select-previous
-
-
-
 * Git
 
 ** Magit

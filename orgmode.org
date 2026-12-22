@@ -29,7 +29,6 @@ https://hugocisneros.com/org-config/
     ("C-c b" . org-switchb))
    :hook (org-mode . visual-line-mode)
    :pin gnu
-   :mode (("\\.org$" . org-mode))
    :init
    ;;      (add-hook 'org-mode-hook 'org-mode-reftex-setup )
    ;; unfold everything when resolving conflicts through ediff
@@ -131,21 +130,17 @@ https://hugocisneros.com/org-config/
 
 * ICal
 #+begin_src emacs-lisp
-  (add-to-list 'auto-mode-alist '("\\.org$" . org-mode))
-  ;;  (require 'org-contacts)
   (use-package
    org-ref
    :ensure org-ref
    :after org
    :defer t
    :init
-   ;; see org-ref for use of these variables
+   ;; org-ref 3 reads bibtex-completion's settings.
    (setq
-    org-ref-bibliography-notes "~/documents/org/bibliography/notes.org"
-    org-ref-default-bibliography '("~/documents/org/bibliography/references.bib")
-    org-ref-get-pdf-filename-function 'org-ref-get-pdf-filename-helm-bibtex
-    org-ref-notes-directory "~/documents/org/zknotes/references"
-    org-ref-pdf-directory "~/documents/biblio/"))
+    bibtex-completion-bibliography
+    '("~/documents/org/bibliography/references.bib")
+    bibtex-completion-notes-path "~/documents/org/zknotes/references"))
 #+end_src
 
 

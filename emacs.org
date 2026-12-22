@@ -1988,10 +1988,6 @@ hides entries tagged =yt=; ~t~ toggles them in the current filter.
   #+end_quote
 
   #+begin_src emacs-lisp
-  ;; (setq message-send-mail-function 'smtpmail-send-it
-  ;;     smtpmail-smtp-server      "mx.intra.cea.fr"
-  ;;     smtpmail-smtp-service     25)
-
   (setq
    message-send-mail-function 'smtpmail-send-it
    smtpmail-smtp-server "smtp.gmail.com"
@@ -2012,58 +2008,11 @@ hides entries tagged =yt=; ~t~ toggles them in the current filter.
   distribution's package manager (i.e., ~pacman~/~yaourt~ for Arch, ~nixpkgs~
   for NixOS).
 
-  #+begin_src emacs-lisp :tangle no
-  ;; (require 'notmuch)
-
-  ;; (global-set-key (kbd "C-c m n") 'notmuch)
-  ;; (global-set-key (kbd "M-s n") 'notmuch)
-
-  ;; ;;    (setq message-send-mail-function 'message-send-mail-with-sendmail)
-  ;;  ;;;  use msmtp instead of sendmail
-  ;; ;;    (setq sendmail-program "/usr/sbin/msmtp")
-  ;; ;;;;  This is needed to allow msmtp to do its magic:
-  ;; ;;    (setq message-sendmail-f-is-evil 't)
-
-  ;; (setq message-sendmail-extra-arguments '("--read-envelope-from")
-  ;;       message-sendmail-envelope-from 'header
-  ;;       message-kill-buffer-on-exit t
-  ;;       mail-host-address nil
-  ;;       user-full-name    "Richard Bonichon"
-  ;;       user-mail-address "richard.bonichon@gmail.com")
-
-  ;; (setq notmuch-maildir-use-notmuch-insert t
-  ;;       ;; stores postponed messages to the specified directory
-  ;;       message-directory "drafts"
-  ;;       ;; set sent mail directory
-  ;;       notmuch-fcc-dirs "sent -unread -inbox +sent"
-  ;;       mail-user-agent 'message-user-agent
-  ;;       message-signature-file "~/.signature"
-  ;;       ;; read & verify encrypted/signed messages
-  ;;       notmuch-crypto-process-mime t
-  ;;       ;; default to show all tags in hello page
-  ;;       notmuch-show-all-tags-list t
-  ;;       notmuch-address-save-filename "~/.emacs.d/nm-address-cache")
-#+end_src
-
-#+RESULTS:
-: ~/.emacs.d/nm-address-cache
-
 I use saved searches like folders in a normal mailer. For all daily concerns, I
-add a saved search on the top of the ~~*notmuch-hello*~ buffer. The other are
-accessible either through clicks via their tags -- that's why
-~notmuch-show-all-tags-list~ is set to true -- or trough the normal search
-function of notmuch.
+add a saved search on the top of the ~*notmuch-hello*~ buffer. The others are
+reached through their tags or through notmuch's normal search.
 
 #+begin_src emacs-lisp
-  ;; (setq notmuch-saved-searches
-  ;;       '((:name "unread"    :query "tag:unread"   :sort-order oldest-first :key "u")
-  ;;         (:name "binsec"    :query "tag:binsec or tag:binsec-group" :sort-order newest-first :key "b")
-  ;;         (:name "important" :query "tag:flagged" :sort-order newest-first :key "f")
-  ;;         (:name "inbox"     :query "tag:inbox"    :sort-order newest-first :key "i")
-  ;;         (:name "projects"  :query "tag:projects" :sort-order newest-first :key "p" )
-  ;;         (:name "students"  :query "tag:student"  :sort-order newest-first :key "s")
-  ;;         (:name "all mail"  :query "*" :key "a")))
-
   ;; --- OVH (apepeyronnette) profile — synced by `mbsync pardel' into ~/.mail/pardel ---
   ;; (global-set-key (kbd "C-c m n") #'notmuch)
 
@@ -2167,10 +2116,6 @@ function of notmuch.
                  reply-all
                  duplicate))))
 
-  ;; Drop the previous ape-specific advice if a running session still has it.
-  (when (fboundp 'rb/notmuch-mua-new-reply-ape)
-    (advice-remove
-     'notmuch-mua-new-reply #'rb/notmuch-mua-new-reply-ape))
   (advice-add
    'notmuch-mua-new-reply
    :around #'rb/notmuch-mua-new-reply-context)
@@ -2256,8 +2201,6 @@ Nil when no mu4e context claims the From address, so the global settings
       (when (rb/mu4e-context-of-address address)
         (setq-local user-mail-address address))))
 
-  ;; Supersedes the buffer-local scheme; drop it from a running session too.
-  (remove-hook 'message-send-hook #'rb/message-apply-context-smtp)
   (add-hook 'message-send-hook #'rb/message-apply-context-from)
 
   ;; --- Per-identity signature, through the same context lookup ---
@@ -2285,52 +2228,6 @@ itself, so the context only carries the text."
 #+end_src
 
 
-
-* COMMENT Old
-
-#+begin_src emacs-lisp :tangle no
-  ;; (eval-after-load 'notmuch-search
-  ;;   '(define-key notmuch-search-mode-map "`" 'notmuch-show-apply-tag-macro))
-
-  ;; (eval-after-load 'notmuch-show
-  ;;   '(define-key notmuch-show-mode-map "`" 'notmuch-show-apply-tag-macro))
-
-  ;; ;; The variable below does not make much sense anymore. I'll leave it as a reminder.
-  ;; ;; (setq
-  ;; ;;  notmuch-show-tag-macro-alist
-  ;; ;;  '(
-  ;; ;;    '("a" "+post" "+account-creation" "-inbox" "-unread")
-  ;; ;;    '("o" "+post" "-inbox" "-unread")
-  ;; ;;    '("v" "+vanuxeem" "-inbox" "-unread")
-  ;; ;;    '("c" "+ci" "-inbox" "-unread")
-  ;; ;;    )
-  ;; ;;  )
-
-  ;; (defun notmuch-show-apply-tag-macro (key)
-  ;;   (interactive "k")
-  ;;   (let ((macro (assoc key notmuch-show-tag-macro-alist)))
-  ;;     (apply 'notmuch-show-tag-message (cdr macro))))
-
-  ;; (key-chord-define
-  ;;  notmuch-search-mode-map "pp"
-  ;;  (lambda (&optional beg end)
-  ;;    "mark thread as post"
-  ;;    (interactive (notmuch-search-interactive-region))
-  ;;    (notmuch-search-tag (list "+post" "-inbox" "-unread") beg end)))
-
-  ;;  (defun nm/mark-ci
-  ;;      (&optional beg end)
-  ;;    "mark thread as ci"
-  ;;    (interactive (notmuch-search-interactive-region))
-  ;;    (notmuch-search-tag (list "+ci" "-inbox" "-unread") beg end))
-
-  ;; (key-chord-define notmuch-search-mode-map "av" 'nm/mark-ci)
-  ;; (define-key notmuch-show-mode-map "S" #'helm-notmuch)
-  ;; (define-key notmuch-hello-mode-map "S" #'helm-notmuch)
-  ;; (define-key notmuch-search-mode-map "S" #'helm-notmuch)
-  #+end_src
-
-  #+RESULTS:
 
 * Mu4e
 

@@ -2699,16 +2699,16 @@ The switch menu also gets a =Magit= entry, and =magit-project-status= replaces
    magit
    :ensure t
    :defer 10
-   :commands magit-get-top-dir
    :hook ((git-commit-mode . rb/git-commit-mode-hook))
    :bind (("C-x g" . magit-status) ("C-c C-g l" . magit-log-buffer-file))
-   ;; ("s-m m" . magit-status)
-   ;; ("s-m k" . magit-file-dispatch)
-   ;; ("s-m l" . magit-log-buffer-file))
    ;; NOTE: do not remove Git from `vc-handled-backends' here: package-vc
    ;; (use-package :vc) clones through `vc-clone', which then fails with
    ;; "Unknown VC backend Git".
-   :config (setq magit-push-always-verify nil)
+   :init
+   ;; Commit messages are written in Markdown.  In :init, so it also
+   ;; holds when git-commit loads without magit (git run from a shell).
+   (setq git-commit-major-mode 'markdown-mode)
+   :config
    (transient-append-suffix
     'magit-merge "-s"
     '("-a" "Allow unrelated histories" "--allow-unrelated-histories"))
@@ -2717,9 +2717,8 @@ The switch menu also gets a =Magit= entry, and =magit-project-status= replaces
 
   (defun rb/git-commit-mode-hook ()
     "Hook function to be ran on magits' git-commit-mode"
-    (markdown-mode)
     (newline 2)
-    (beginning-of-buffer))
+    (goto-char (point-min)))
    #+end_src
 
 ** difftastic
@@ -2747,26 +2746,9 @@ The switch menu also gets a =Magit= entry, and =magit-project-status= replaces
    file and =p= to the prior one.
 
    #+begin_src emacs-lisp
-  (use-package
-   git-timemachine
-   :ensure t
-   :defer t
-   :config
-   ;;       (define-key 'rb-map (kbd "t") 'git-timemachine)
-   )
+  (use-package git-timemachine :ensure t :defer t)
    #+end_src
 
-
-** Forge                                                           :noexport:
-
-   https://magit.vc/manual/forge/
-
-   #+begin_src emacs-lisp
-  ;; (use-package forge
-  ;;   :after magit)
-   #+end_src
-
-   #+RESULTS:
 
 * Markdown
   #+begin_src emacs-lisp

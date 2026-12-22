@@ -473,12 +473,12 @@ From https://github.com/munen/emacs.d/
        "weight"
        entry
        (file+datetree "weight.org")
-       "* %(format-time-string org-journal-time-format) %?")
+       "* %<%R> %?")
       ("j"
        "Journal entry"
        entry
        (file+datetree "journal.org")
-       "* %(format-time-string org-journal-time-format)%^{Title}\n%i%?"))))
+       "* %<%R> %^{Title}\n%i%?"))))
  #+end_src
 
  #+RESULTS:

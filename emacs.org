@@ -4129,17 +4129,10 @@ Retrieve data trough ~curl~
 ** Consult-gh
 
 
-[[https://github.com/armindarvish/consult-gh][consult-gh]] is not yet available from elpa
+[[https://github.com/armindarvish/consult-gh][consult-gh]] comes from Nix (~/nix-config/home/modules/emacs).
 
 #+begin_src emacs-lisp
-  (quelpa
-   '(consult-gh :fetcher github :repo "armindarvish/consult-\"gh" ""))
-  (use-package
-   consult-gh
-   :ensure t
-   :after consult
-   :quelpa
-   (consult-gh :fetcher github :repo "armindarvish/consult-gh"))
+  (use-package consult-gh :after consult)
 #+end_src
 
 * Vertico

@@ -3383,8 +3383,7 @@ hook was also on a misspelt =nix-ts-qmode-hook= and never ran.)
      tuareg-indent-align-with-first-arg nil)
     (electric-indent-mode 0)
     (auto-fill-mode 1)
-    (rainbow-delimiters-mode 1)
-    (smartparens-mode))
+    (rainbow-delimiters-mode 1))
 
   ;; OCaml settings
   (use-package
@@ -3393,10 +3392,7 @@ hook was also on a misspelt =nix-ts-qmode-hook= and never ran.)
    :hook (tuareg-mode . rb/tuareg-mode-hook)
    :mode ("\\.ml[ily]?\\'" . tuareg-mode)
    :bind
-   (("C-c C-v C-d" . helm-dash-at-point)
-    :map tuareg-interactive-mode-map
-    (("C-c C-l" . helm-comint-input-ring)
-     ("<f9>" . projectile-compile-project))))
+   (:map tuareg-interactive-mode-map ("<f9>" . projectile-compile-project)))
   ;; (setq
   ;;  opam-share
   ;;  (substring

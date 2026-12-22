@@ -61,6 +61,16 @@
 ;; in any comment syntax.  Without :title, the whole file is included.
 ;; Snippets start unfolded; :folded t starts them folded.
 ;;
+;; Lines between the comments
+;;
+;;   // hide
+;;   ...
+;;   // end hide
+;;
+;; are left out of every snippet, markers included.  They hide a part of
+;; a region, such as a paragraph of a doc comment, that the post does
+;; not discuss.
+;;
 ;; The code comes from :repo, which is either
 ;; - a GitHub repository URL (https://github.com/OWNER/REPO), read from
 ;;   raw.githubusercontent.com; the block then links to the snippet's
@@ -158,6 +168,21 @@ included: handy while drafting, before the code is committed."
   "Non-nil when LINE is a `snippet: TITLE' or `end snippet' comment."
   (string-match-p "\\(snippet:\\|end snippet\\)" line))
 
+(defconst rb-website--hide-marker-regexp
+  "\\`[ \t]*\\(?://+\\|#+\\|;+\\|--\\|(\\*\\|<!--\\)[ \t]*\\(end \\)?hide[ \t]*\\(?:\\*)\\|-->\\)?[ \t]*\\'"
+  "A `hide' or `end hide' comment line; group 1 matches for `end hide'.")
+
+(defun rb-website--remove-hidden (lines)
+  "LINES without those between `hide' and `end hide' comments, markers included."
+  (let (hiding kept)
+    (dolist (line lines)
+      (cond
+       ((string-match rb-website--hide-marker-regexp line)
+        (setq hiding (not (match-beginning 1))))
+       ((not hiding)
+        (push line kept))))
+    (nreverse kept)))
+
 (defun rb-website--snippet-region (code title file)
   "Region of CODE between the `snippet: TITLE' comment and its `end snippet'.
 Return (BODY FIRST LAST): BODY without any marker line, and the 1-based
@@ -198,7 +223,9 @@ comment needs its own `end snippet'."
       (setq body (nreverse body)))
     (list
      (mapconcat
-      #'identity (seq-remove #'rb-website--snippet-marker-p body)
+      #'identity
+      (rb-website--remove-hidden
+       (seq-remove #'rb-website--snippet-marker-p body))
       "\n")
      (and title (+ begin 2)) (and title (+ begin 1 (length body))))))
 
@@ -274,6 +301,170 @@ comment needs its own `end snippet'."
  'org-export-before-processing-functions
  #'rb-website--expand-snippets)
 
+;;; Benchmark tables
+;;
+;;   #+BENCH: :families "pairs,contradiction" :columns ("truth table" "Truth table" "tableaux" "Lazy tableau")
+;;
+;; becomes the table of the medians recorded in bench/results.csv (see
+;; scripts/bench_record.py) at the post's #+SNIPPET_BRANCH:, one row per
+;; family and size, one column per prover (Criterion id, then heading),
+;; with a caption that says how the times were taken.  The file records
+;; the tree of the code it measured; the branch must still hold that code.
+;; :file, :repo and :branch work as for #+SNIPPET:.
+
+(defcustom rb-website-bench-busy-load 1.5
+  "Load average above which a benchmark run counts as disturbed."
+  :type 'number)
+
+(defun rb-website--bench-time (ns)
+  "NS nanoseconds, to three significant digits, in a fitting unit."
+  (let* ((units '((1e9 . "s") (1e6 . "ms") (1e3 . "µs") (1 . "ns")))
+         (unit (or (seq-find (lambda (u) (>= ns (car u))) units)
+                   (car (last units))))
+         (value (/ ns (car unit))))
+    (format "%s %s"
+            (cond ((>= value 100) (format "%.0f" value))
+                  ((>= value 10) (format "%.1f" value))
+                  (t (format "%.2f" value)))
+            (cdr unit))))
+
+(defun rb-website--median (numbers)
+  "Median of the non-empty list NUMBERS."
+  (let* ((sorted (sort (copy-sequence numbers) #'<))
+         (n (length sorted)))
+    (if (cl-oddp n)
+        (nth (/ n 2) sorted)
+      (/ (+ (nth (1- (/ n 2)) sorted) (nth (/ n 2) sorted)) 2.0))))
+
+(defun rb-website--bench-field (row name)
+  "The NAME column of the benchmark ROW, a string."
+  (alist-get name row nil nil #'equal))
+
+(defun rb-website--bench-rows (csv)
+  "The rows of the CSV text, as alists from column names to strings."
+  (let* ((lines (split-string csv "\r?\n" t))
+         (header (split-string (car lines) ",")))
+    (mapcar (lambda (line)
+              (cl-mapcar #'cons header (split-string line ",")))
+            (cdr lines))))
+
+(defun rb-website--bench-table (rows families columns)
+  "Org table of the median of ROWS per family, size and prover.
+FAMILIES lists the Criterion groups in order; COLUMNS alternates a
+Criterion function id and its heading."
+  (let ((times (make-hash-table :test #'equal))
+        (ids (cl-loop for c in columns by #'cddr collect c))
+        (headings (cl-loop for c in (cdr columns) by #'cddr collect c)))
+    (dolist (row rows)
+      (push (string-to-number (rb-website--bench-field row "median_ns"))
+            (gethash (list (rb-website--bench-field row "family")
+                           (rb-website--bench-field row "prover")
+                           (rb-website--bench-field row "n"))
+                     times)))
+    (concat
+     "| Family | $n$ | " (string-join headings " | ") " |\n"
+     "|-\n"
+     (mapconcat
+      (lambda (family)
+        (let ((sizes
+               (sort (seq-uniq
+                      (mapcar
+                       (lambda (row) (rb-website--bench-field row "n"))
+                       (seq-filter
+                        (lambda (row)
+                          (and (equal (rb-website--bench-field row "family")
+                                      family)
+                               (member (rb-website--bench-field row "prover")
+                                       ids)))
+                        rows)))
+                     :key #'string-to-number))
+              (first t))
+          (mapconcat
+           (lambda (n)
+             (prog1
+                 (concat
+                  "| " (if first (string-replace "-" " " family) "")
+                  " | " n " | "
+                  (mapconcat
+                   (lambda (id)
+                     (let ((runs (gethash (list family id n) times)))
+                       (if runs
+                           (rb-website--bench-time (rb-website--median runs))
+                         "—")))
+                   ids " | ")
+                  " |")
+               (setq first nil)))
+           sizes "\n")))
+      families "\n")
+     "\n")))
+
+(defun rb-website--bench-caption (rows)
+  "How the times of ROWS were taken, as a sentence."
+  (let* ((field (lambda (name)
+                  (seq-uniq (mapcar (lambda (row)
+                                      (rb-website--bench-field row name))
+                                    rows))))
+         (runs (length (funcall field "run")))
+         (busy (seq-some
+                (lambda (row)
+                  (> (max (string-to-number
+                           (or (rb-website--bench-field row "load_start") "0"))
+                          (string-to-number
+                           (or (rb-website--bench-field row "load_end") "0")))
+                     rb-website-bench-busy-load))
+                rows)))
+    (concat
+     (format "Median times of %s, on one fast core, measured %s."
+             (pcase runs (1 "one run") (2 "two runs") (3 "three runs") (4 "four runs") (5 "five runs") (_ (format "%d runs" runs)))
+             (string-join (funcall field "date") " and "))
+     (if busy
+         " Other programs were busy during some runs; the median of the runs leaves out the times they slowed down."
+       ""))))
+
+(defun rb-website--expand-benches (&optional _backend)
+  "Replace each #+BENCH: line of the buffer by its table."
+  (let ((post-repo (rb-website--keyword "SNIPPET_URL"))
+        (default-branch (or (rb-website--keyword "SNIPPET_BRANCH") "HEAD"))
+        (case-fold-search t))
+    (goto-char (point-min))
+    (while (re-search-forward "^[ \t]*#\\+BENCH:[ \t]*\\(.*\\)$" nil t)
+      (let* ((start (match-beginning 0))
+             (end (match-end 0))
+             (args (car (read-from-string (format "(%s)" (match-string 1)))))
+             (file (or (plist-get args :file) "bench/results.csv"))
+             (repo (or (plist-get args :repo) post-repo
+                       (user-error "BENCH: no :repo and no #+SNIPPET_URL:")))
+             (branch (or (plist-get args :branch) default-branch))
+             (rows (rb-website--bench-rows
+                    (rb-website--git-show repo branch file)))
+             (tree (rb-website--bench-field (car rows) "tree"))
+             (families
+              (if (plist-get args :families)
+                  (split-string (plist-get args :families) "," t "[ \t]+")
+                (seq-uniq (mapcar (lambda (row)
+                                    (rb-website--bench-field row "family"))
+                                  rows))))
+             (columns (or (plist-get args :columns)
+                          (user-error "BENCH: missing :columns"))))
+        (unless (or (equal branch "worktree")
+                    (zerop (call-process
+                            "git" nil nil nil "-C" (expand-file-name repo)
+                            "diff" "--quiet" tree branch
+                            "--" "." ":(exclude)bench")))
+          (user-error
+           "BENCH: %s at %s measured other code than the branch holds: rerun scripts/bench_record.py"
+           file branch))
+        (delete-region start end)
+        (goto-char start)
+        (insert "#+caption: " (rb-website--bench-caption rows) "\n"
+                "#+attr_html: :class syntax-table\n"
+                (string-trim-right
+                 (rb-website--bench-table rows families columns)))))))
+
+(add-hook
+ 'org-export-before-processing-functions
+ #'rb-website--expand-benches)
+
 ;;; Sidenotes
 ;;
 ;; Each footnote is exported twice: as the usual reference and entry in
@@ -343,7 +534,9 @@ depth (e.g. /teaching/2021-asi36.html)."
    " media=\"(prefers-color-scheme: dark)\"/>\n"
    "<script defer src=\"/js/highlight.min.js\"></script>\n"
    "<script defer src=\"/js/highlight-languages.min.js\"></script>\n"
-   "<script defer src=\"/js/highlight-init.js\"></script>"))
+   "<script defer src=\"/js/highlight-init.js\"></script>\n"
+   "<link rel=\"alternate\" type=\"application/atom+xml\""
+   " title=\"Writing\" href=\"/feed.xml\"/>"))
 
 ;;; Bibliography
 ;;
@@ -744,12 +937,54 @@ among the posts of its directory, as HTML; nil outside a series."
            (and next (funcall link "series-next" "→" next))
            "</nav>\n"))))))
 
+(defun rb-website--git-date (file)
+  "Date, YYYY-MM-DD, of the last commit that changed FILE; nil if none."
+  (let* ((default-directory (file-name-directory file))
+         (date
+          (string-trim
+           (with-output-to-string
+             (with-current-buffer standard-output
+               (ignore-errors
+                 (process-file "git" nil t nil "log" "-1" "--format=%cs"
+                               "--follow" "--"
+                               (file-name-nondirectory file))))))))
+    (and (string-match-p "\\`[0-9]\\{4\\}-[0-9]\\{2\\}-[0-9]\\{2\\}\\'" date)
+         date)))
+
+(defun rb-website--post-dates (file)
+  "The dates of the post FILE as HTML: its #+date:, and the date of its
+last commit when that is later; nil when it has neither."
+  (let* ((published
+          (plist-get (rb-website--post file (file-name-directory file))
+                     :date))
+         (updated (rb-website--git-date file))
+         (later (and updated (or (null published)
+                                 (string< published updated))
+                     updated)))
+    (when (or published later)
+      (concat
+       "<p class=\"post-dates\">"
+       (and published
+            (format "<time datetime=\"%s\">%s</time>" published published))
+       (and published later " · ")
+       (and later
+            (format "last updated <time datetime=\"%s\">%s</time>"
+                    later later))
+       "</p>\n"))))
+
 (defun rb-website--inner-template (contents info)
-  "Document body CONTENTS, followed by the series links of the post."
+  "Document body CONTENTS, after the dates of the post and followed by
+its series links."
   (let ((file (plist-get info :input-file)))
     (org-html-inner-template
      (concat
-      contents (and file (rb-website--series-nav file)))
+      (and file
+           (string-match-p "/\\(src-org/posts\\|drafts\\)/" file)
+           (not (member (file-name-nondirectory file)
+                        rb-website--blog-generated))
+           (rb-website--post-dates file))
+      contents
+      (and file (rb-website--series-nav file)))
      info)))
 
 (defun rb-website--header (blog-url)
@@ -762,6 +997,265 @@ among the posts of its directory, as HTML; nil outside a series."
    (rb-website--read "templates/header.html")
    t
    t))
+
+;;; Feed
+;;
+;; An Atom feed of the posts, written next to the site at feed.xml, and
+;; at index.xml, where the old Hugo site kept its RSS feed, so that its
+;; subscribers get the new posts.
+
+(defcustom rb-website-url "https://rbonichon.github.io"
+  "Address of the published site, without a trailing slash."
+  :type 'string)
+
+(defconst rb-website--feed-files '("feed.xml" "index.xml")
+  "Files, under the publishing directory, that receive the Atom feed.")
+
+(defun rb-website--xml (text)
+  "TEXT escaped for XML."
+  (replace-regexp-in-string
+   "[&<>\"]"
+   (lambda (c)
+     (pcase c
+       ("&" "&amp;") ("<" "&lt;") (">" "&gt;") ("\"" "&quot;")))
+   (or text "")
+   t t))
+
+(defun rb-website--feed-entry (file dir)
+  "Metadata of the post FILE under DIR for the feed, or nil if undated."
+  (let* ((post (rb-website--post file dir))
+         (date (plist-get post :date))
+         (git (rb-website--git-date file))
+         (subtitle
+          (with-temp-buffer
+            (insert-file-contents file)
+            (rb-website--keyword "subtitle"))))
+    (when date
+      (append
+       (list :subtitle subtitle
+             :updated (if (and git (string< date git)) git date)
+             :url (format "%s/posts/%s.html" rb-website-url
+                          (file-name-sans-extension
+                           (plist-get post :path))))
+       post))))
+
+(defun rb-website--feed (dir)
+  "The Atom feed of the posts under DIR, as a string."
+  (let* ((root (rb-website--path dir))
+         (entries
+          (sort
+           (delq nil
+                 (mapcar
+                  (lambda (file) (rb-website--feed-entry file root))
+                  (seq-remove
+                   (lambda (file)
+                     (member (file-relative-name file root)
+                             rb-website--blog-generated))
+                   (directory-files-recursively root "\\.org\\'"))))
+           :key (lambda (e) (list (plist-get e :date)
+                                  (or (plist-get e :part) 0)))
+           :reverse t))
+         (stamp (lambda (day) (concat day "T00:00:00Z")))
+         (latest
+          (car (sort (mapcar (lambda (e) (plist-get e :updated)) entries)
+                     :reverse t))))
+    (concat
+     "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+     "<feed xmlns=\"http://www.w3.org/2005/Atom\">\n"
+     "  <title>Richard Bonichon: Writing</title>\n"
+     (format "  <link href=\"%s/posts/\"/>\n" rb-website-url)
+     (format "  <link rel=\"self\" href=\"%s/feed.xml\"/>\n" rb-website-url)
+     (format "  <id>%s/posts/</id>\n" rb-website-url)
+     (format "  <updated>%s</updated>\n" (funcall stamp (or latest "1970-01-01")))
+     "  <author><name>Richard Bonichon</name></author>\n"
+     (mapconcat
+      (lambda (e)
+        (let ((title (rb-website--xml (plist-get e :title)))
+              (subtitle (plist-get e :subtitle)))
+          (concat
+           "  <entry>\n"
+           (format "    <title>%s</title>\n"
+                   (if subtitle
+                       (format "%s: %s" (rb-website--xml subtitle) title)
+                     title))
+           (format "    <link href=\"%s\"/>\n" (plist-get e :url))
+           (format "    <id>%s</id>\n" (plist-get e :url))
+           (format "    <published>%s</published>\n"
+                   (funcall stamp (plist-get e :date)))
+           (format "    <updated>%s</updated>\n"
+                   (funcall stamp (plist-get e :updated)))
+           (mapconcat
+            (lambda (tag)
+              (format "    <category term=\"%s\"/>\n" (rb-website--xml tag)))
+            (plist-get e :tags)
+            "")
+           "  </entry>\n")))
+      entries
+      "")
+     "</feed>\n")))
+
+(defun rb-website--write-feed (pubdir)
+  "Write the Atom feed of src-org/posts into each of
+`rb-website--feed-files' under PUBDIR."
+  (let ((feed (rb-website--feed "src-org/posts")))
+    (dolist (name rb-website--feed-files)
+      (rb-website--write-if-changed
+       (expand-file-name name (rb-website--path pubdir)) feed))))
+
+;;; Citations
+;;
+;; Posts cite with org-cite and `rb-website-bibliography' (BibTeX):
+;;
+;;   [cite/t:@robinson1965]   Robinson (1965)
+;;   [cite/na:@robinson1965]  (1965), when the sentence names the authors
+;;   [cite:@robinson1965]     (Robinson, 1965)
+;;   [cite/t:@harrison2009 §2.8]   Harrison (2009, §2.8)
+;;   - [cite/r:@robinson1965] Resolution, and subsumption.
+;;
+;; The last style, in a post's References list, writes the whole entry,
+;; with the anchor the others link to; the item's own text follows it.
+;; Entries use author or editor, title, year, url or doi, and
+;; howpublished, an Org string for everything after the title.
+
+(require 'oc)
+(require 'bibtex)
+
+(defcustom rb-website-bibliography "bib/prop-atp.bib"
+  "BibTeX file of the works the posts cite, relative to the site root."
+  :type 'string)
+
+(defvar rb-website--bib-cache nil
+  "(MTIME . TABLE) of the parsed `rb-website-bibliography'.")
+
+(defun rb-website--bib-clean (value)
+  "VALUE of a BibTeX field without its braces, quotes and line breaks."
+  (string-trim
+   (replace-regexp-in-string
+    "[{}]" ""
+    (replace-regexp-in-string
+     "[ \t\n]+" " "
+     (if (string-match "\\`\"\\(.*\\)\"\\'" value)
+         (match-string 1 value)
+       value)))))
+
+(defun rb-website--bib ()
+  "Hash table from citation keys to alists of their fields."
+  (let* ((file (rb-website--path rb-website-bibliography))
+         (mtime (file-attribute-modification-time (file-attributes file))))
+    (unless (equal mtime (car rb-website--bib-cache))
+      (let ((table (make-hash-table :test #'equal)))
+        (with-temp-buffer
+          (insert-file-contents file)
+          (bibtex-mode)
+          (bibtex-set-dialect 'BibTeX t)
+          (bibtex-map-entries
+           (lambda (key _beg _end)
+             (puthash key
+                      (mapcar (lambda (field)
+                                (cons (downcase (car field))
+                                      (rb-website--bib-clean (cdr field))))
+                              (bibtex-parse-entry))
+                      table))))
+        (setq rb-website--bib-cache (cons mtime table))))
+    (cdr rb-website--bib-cache)))
+
+(defun rb-website--bib-entry (key)
+  "Fields of the work KEY, or an error naming it."
+  (or (gethash key (rb-website--bib))
+      (user-error "CITE: no %s in %s" key rb-website-bibliography)))
+
+(defun rb-website--bib-names (entry)
+  "Names of ENTRY's authors, or editors, as (FULL . LAST) pairs."
+  (mapcar
+   (lambda (name)
+     (pcase (split-string name ", ")
+       (`(,last ,jr ,first) (cons (format "%s %s, %s" first last jr) last))
+       (`(,last ,first) (cons (format "%s %s" first last) last))
+       (`(,full) (cons full (car (last (split-string full " ")))))))
+   (split-string (or (alist-get "author" entry nil nil #'equal)
+                     (alist-get "editor" entry nil nil #'equal)
+                     "")
+                 " and " t)))
+
+(defun rb-website--bib-join (names)
+  "NAMES as \"A\", \"A and B\" or \"A, B and C\"."
+  (if (cdr names)
+      (concat (string-join (butlast names) ", ") " and " (car (last names)))
+    (car names)))
+
+(defun rb-website--cite-authors (entry)
+  "Last names of ENTRY's authors, for a citation: up to two, else et al."
+  (let ((lasts (mapcar #'cdr (rb-website--bib-names entry))))
+    (if (cddr lasts)
+        (concat (car lasts) " et al.")
+      (rb-website--bib-join lasts))))
+
+(defun rb-website--cite-anchor (key)
+  "HTML id of the References entry of KEY."
+  (concat "ref-" key))
+
+(defun rb-website--cite-link (key text)
+  "Org markup for TEXT linking to KEY's References entry."
+  (format "@@html:<a class=\"cite\" href=\"#%s\">@@%s@@html:</a>@@"
+          (rb-website--cite-anchor key) text))
+
+(defun rb-website--bib-reference (key)
+  "Org markup of KEY's References entry, its anchor first."
+  (let* ((entry (rb-website--bib-entry key))
+         (field (lambda (name) (alist-get name entry nil nil #'equal)))
+         (url (or (funcall field "url")
+                  (and (funcall field "doi")
+                       (concat "https://doi.org/" (funcall field "doi")))))
+         (title (format "/%s/" (funcall field "title")))
+         (editors (and (not (funcall field "author")) (funcall field "editor")))
+         (names (mapcar #'car (rb-website--bib-names entry))))
+    (concat
+     (format "@@html:<span id=\"%s\"></span>@@" (rb-website--cite-anchor key))
+     (rb-website--bib-join names)
+     (cond ((not editors) "")
+           ((cdr names) " (eds.)")
+           (t " (ed.)"))
+     ", "
+     (if url (format "[[%s][%s]]" url title) title)
+     (if-let* ((rest (funcall field "howpublished"))) (concat ", " rest) "")
+     ".")))
+
+(defun rb-website--cite-reference (reference style)
+  "Org markup of one REFERENCE of a citation, in citation STYLE."
+  (let* ((key (org-element-property :key reference))
+         (entry (rb-website--bib-entry key))
+         (year (alist-get "year" entry nil nil #'equal))
+         (suffix (string-trim
+                  (org-element-interpret-data
+                   (org-element-property :suffix reference))))
+         (when (concat year (if (string-empty-p suffix) "" (concat ", " suffix)))))
+    (pcase style
+      ((or "r" "reference") (rb-website--bib-reference key))
+      ((or "t" "text")
+       (concat (rb-website--cite-authors entry) " "
+               (rb-website--cite-link key (format "(%s)" when))))
+      ((or "na" "noauthor")
+       (rb-website--cite-link key (format "(%s)" when)))
+      (_ (rb-website--cite-link
+          key (format "(%s, %s)" (rb-website--cite-authors entry) when))))))
+
+(defun rb-website--export-citation (citation style _backend _info)
+  "Org objects for CITATION in STYLE, a (STYLE . VARIANT) pair."
+  (let ((style (or (car style) "p")))
+    (unless (member style '("n" "nocite"))
+      (org-cite-parse-objects
+       (mapconcat (lambda (reference)
+                    (rb-website--cite-reference reference style))
+                  (org-cite-get-references citation)
+                  "; ")))))
+
+(org-cite-register-processor 'rb
+  :export-citation #'rb-website--export-citation
+  :cite-styles
+  '((("text" "t")) (("noauthor" "na")) (("reference" "r"))
+    (("nocite" "n")) (("nil" "p"))))
+
+(setq org-cite-export-processors '((t rb)))
 
 ;;;###autoload
 (defun rb-website-publish (&optional force)
@@ -776,7 +1270,8 @@ With FORCE (prefix argument), republish all files regardless of timestamps."
        (org-html-htmlize-output-type nil)
        (org-html-mathjax-options (rb-website--mathjax-options)))
     (rb-website-biblio)
-    (org-publish-project "rb-all" force)))
+    (org-publish-project "rb-all" force)
+    (rb-website--write-feed "docs")))
 
 ;;;###autoload
 (defun rb-website-preview (&optional force)
@@ -798,7 +1293,8 @@ the drafts' roll.  With FORCE, republish all files."
          (org-html-htmlize-output-type nil)
          (org-html-mathjax-options (rb-website--mathjax-options)))
     (rb-website-biblio)
-    (org-publish-project "rb-preview-all" force)))
+    (org-publish-project "rb-preview-all" force)
+    (rb-website--write-feed "_preview")))
 
 (defun rb-website--projects (prefix pubdir drafts blog-url)
   "Return an `org-publish-project-alist' publishing into PUBDIR.
@@ -823,6 +1319,8 @@ PUBDIR/drafts.  The menu leads to the blog roll at BLOG-URL, if any."
            ,(rb-website--read "templates/footer.html")
            :html-home/up-format ""
            :with-toc nil
+           ;; snake_case words stay as written: only a_{b} is a subscript.
+           :with-sub-superscript {}
            :section-numbers nil
            :auto-sitemap nil)))
     `((,(funcall name "pages")

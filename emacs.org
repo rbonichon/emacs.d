@@ -806,21 +806,6 @@ for myself.
      (keymap-set dired-mode-map "C-c b" #'rb-filing-dired-do-book)))
    #+end_src
 
-** Dired-quick-sort
-
-   It seems to be necessary to load it *after* ~all-the-icons~ for the latter to
-   take effect.
-
-   #+begin_src emacs-lisp
-  (use-package
-   dired-quick-sort
-   :after dired all-the-icons-dired
-   ;; :config (dired-quick-sort-setup)
-   )
-   #+end_src
-
-   #+RESULTS:
-
 ** Dired-narrow
 
    [[https://cestlaz.github.io/post/using-emacs-57-dired-narrow/][Using Emacs 57]]

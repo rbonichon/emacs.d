@@ -1400,7 +1400,7 @@ Extensions
   (use-package
    eshell
    :defer t
-   :hook (eshell-mode . 'eshell-cmpl-initialize)
+   :hook
    (eshell-mode
     .
     (lambda ()

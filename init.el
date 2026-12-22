@@ -9,14 +9,9 @@
 
 ;; (load-file "~/.emacs.d/early-init.el")
 
-(eval-after-load 'org
-  (org-babel-load-file "~/.emacs.d/emacs.org"))
-
-(eval-after-load 'org
-  (org-babel-load-file "~/.emacs.d/orgmode.org"))
-
-(eval-after-load 'org
-  (org-babel-load-file "~/.emacs.d/misc.org"))
+(org-babel-load-file "~/.emacs.d/emacs.org")
+(org-babel-load-file "~/.emacs.d/orgmode.org")
+(org-babel-load-file "~/.emacs.d/misc.org")
 
 
 ;; Loading my own libraries

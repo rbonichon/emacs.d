@@ -79,7 +79,6 @@
 
   (setq standard-indent 2)
   (setq-default indent-tabs-mode nil)
-  (setq tab-width 2)
 
   (setq compile-command "make")
   (setq save-abbrevs 'silently) ;save abbrevs but don't ask!
@@ -154,6 +153,8 @@
 
 #+begin_src emacs-lisp
   (setq isearch-lazy-highlight t)
+  ;; Show the match count, formatted below.
+  (setq isearch-lazy-count t)
   (setq lazy-count-prefix-format nil)
   (setq lazy-count-suffix-format "   (%s/%s)")
 #+end_src
@@ -408,6 +409,14 @@ recipients are managed by hand in =.age-recipients=) and pass.el's otp integrati
 ** Calendar
 
    #+begin_src emacs-lisp
+  ;; Faces for the ISO week column.  Inherit rather than copy-face, so
+  ;; they follow theme switches.
+  (defface calendar-iso-week-face '((t :inherit font-lock-constant-face))
+    "Face for ISO week numbers in the calendar.")
+  (defface calendar-iso-week-header-face
+    '((t :inherit font-lock-keyword-face))
+    "Face for the ISO week column header in the calendar.")
+
   (setq
    calendar-week-start-day 1
    calendar-intermonth-text
@@ -416,7 +425,7 @@ recipients are managed by hand in =.age-recipients=) and pass.el's otp integrati
                          (calendar-iso-from-absolute
                           (calendar-absolute-from-gregorian
                            (list month day year)))))
-                'font-lock-face 'calendar-iso-week-header-face))
+                'font-lock-face 'calendar-iso-week-face))
 
   (setq calendar-intermonth-header
         (propertize "W" ; or e.g. "KW" in Germany

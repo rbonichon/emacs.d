@@ -1175,12 +1175,6 @@ See [[https://github.com/purcell/diredfl/][diredfl]] (from Steve Purcell) to ext
   ;;  (define-key flyspell-mode-map (kbd "C-;") 'helm-flyspell-correct)
 
   (use-package
-   shell
-   :defer t
-   :bind
-   (:map shell-mode-map ("C-c C-l" . helm-comint-input-ring)))
-
-  (use-package
    helm-descbinds
    :after helm
    :disabled t
@@ -1422,9 +1416,7 @@ Extensions
    (eshell-mode
     .
     (lambda ()
-      (define-key eshell-mode-map (kbd "<tab>") 'completion-at-point)
-      (define-key
-       eshell-mode-map (kbd "C-c C-l") 'helm-eshell-history)))
+      (define-key eshell-mode-map (kbd "<tab>") 'completion-at-point)))
    :config
    ;; Separator between esh-sections
    (setq esh-sep " ") ; or " | "
@@ -1448,9 +1440,6 @@ Extensions
    ;;    (add-to-list 'eshell-modules-list 'eshell-tramp)
    )
 #+end_src
-
-#+RESULTS:
-| tramp-eshell-directory-change | eshell-bookmark-setup | esh-autosuggest-mode | (lambda nil (define-key eshell-mode-map (kbd <tab>) 'completion-at-point) (define-key eshell-mode-map (kbd C-c C-l) 'helm-eshell-history)) | (lambda nil (eshell/alias e find-file $1) (eshell/alias ff find-file $1) (eshell/alias emacs find-file $1) (eshell/alias ee find-file-other-window $1) (eshell/alias gd magit-diff-unstaged) (eshell/alias gds magit-diff-staged) (eshell/alias d dired $1) (let ((ls (if (file-exists-p /usr/local/bin/gls) /usr/local/bin/gls /bin/ls))) (eshell/alias ll (concat ls  -AlohG --color=always)))) | eshell |
 
 #+begin_src emacs-lisp
   ;; Eshell functions
@@ -1542,12 +1531,7 @@ Extensions
    ;; If you have use-package-hook-name-suffix set to nil, uncomment and use the
    ;; line below instead:
    ;; :hook (eshell-mode-hook . esh-autosuggest-mode)
-   :ensure t
-   :config
-   (defun setup-eshell-helm-completion ()
-     (define-key
-      eshell-mode-map [remap eshell-pcomplete] 'helm-esh-pcomplete))
-   (add-hook 'eshell-mode-hook #'setup-eshell-helm-completion))
+   :ensure t)
 
   ;; (when (require 'helm-fish-completion nil 'noerror)
   ;;   (define-key shell-mode-map (kbd "<tab>") 'helm-fish-completion)

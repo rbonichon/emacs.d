@@ -1083,13 +1083,14 @@ From https://github.com/munen/emacs.d/
    :after org
    :ensure t
    :config (org-super-agenda-mode t)
-   :custom
-   (set-face-attribute 'org-super-agenda-header nil
-                       :weight 'bold
-                       :background "#eeeeee"
-                       :height 1.1
-                       :slant 'italic
-                       :box t))
+   :custom-face
+   (org-super-agenda-header
+    ((t
+      :weight bold
+      :background "#eeeeee"
+      :height 1.1
+      :slant italic
+      :box t))))
   #+end_src
 
 

@@ -3483,8 +3483,9 @@ packages, snippets), loaded through ~/.emacs.d/features/config.el.
 * Gist
 
 #+begin_src emacs-lisp
-  (use-package gist :defer 1 :ensure t)
-  ;  (use-package code-review :defer 2 :ensure t)
+  ;; org-babel-gist: share the src block at point through gh
+  ;; (mylibs/rb-gist.el).
+  (use-package rb-gist :ensure nil :commands org-babel-gist)
 #+end_src
 
 * Dictionary

@@ -1,4 +1,10 @@
-;;; -*- lexical-binding: t; -*-
+;;; rb-gist.el --- Share an org source block as a GitHub gist  -*- lexical-binding: t; -*-
+
+;; Through the gh CLI.  Named rb-gist so that it does not shadow the
+;; gist package.
+
+;;; Code:
+
 ;; TODO: possibly return the gist link to share later
 (defun gh--create-gist (filename &optional descr)
   "docstring"
@@ -15,7 +21,7 @@
   (let ((org-contents (org-element-at-point)))
     (when (equal 'src-block (car org-contents))
       (let* ((contents (org-element-property :value org-contents))
-             (params (org+-header-args org-contents))
+             (params (nth 2 (org-babel-get-src-block-info t)))
              (tangle (assoc :tangle params))
              (tangle-name
               (when tangle
@@ -23,9 +29,7 @@
              (name
               (if tangle-name
                   (file-name-base tangle-name)
-                (or (format "%s"
-                            (org-element-property :name org-contents))
-                    "gist")))
+                (or (org-element-property :name org-contents) "gist")))
              (extension
               (if tangle-name
                   (file-name-extension tangle-name)
@@ -37,5 +41,5 @@
         (message (format "Created gist in %s" tmpfile))
         (gh--create-gist tmpfile)))))
 
-(provide 'gist)
-;; Define gist-region / gist-buffer
+(provide 'rb-gist)
+;;; rb-gist.el ends here

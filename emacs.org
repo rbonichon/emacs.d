@@ -1166,7 +1166,6 @@ See [[https://github.com/purcell/diredfl/][diredfl]] (from Steve Purcell) to ext
 #+begin_src emacs-lisp
   (require 'dash)
   (require 's)
-  (require 'cl)
 
   (defmacro with-face (STR &rest PROPS)
     "Return STR propertized with PROPS."
@@ -1211,10 +1210,6 @@ See [[https://github.com/purcell/diredfl/][diredfl]] (from Steve Purcell) to ext
 
   (esh-section esh-git "" (magit-get-current-branch)
                '(:foreground "#1abc9c"))
-
-  (esh-section esh-python
-               "" ;  (python icon)
-               pyvenv-virtual-env-name)
 
   (esh-section esh-clock
                "" ;  (clock icon)
@@ -1291,11 +1286,6 @@ Extensions
 
 #+begin_src emacs-lisp
   ;; Eshell functions
-  (defun eshell/mkcd (file)
-    (progn
-      (mkdir file)
-      (cd file)))
-
   ;; From https://github.com/howardabrams/dot-files/blob/master/emacs-eshell.org
   (defun eshell/gst (&rest args)
     (magit-status (pop args) nil)
@@ -1316,27 +1306,11 @@ Extensions
     (eshell-write-history)
     (eshell/exit))
 
-  (defun eshell/up (dir)
-    (eshell-up dir))
-
-  (defun eshell/pk (dir)
-    (eshell-up-peek dir))
-
   (defun eshell/l (&rest args)
     (eshell/ls "-l" args))
 
   (defun eshell/la (&rest args)
     (eshell/ls "-la" args))
-
-  (defun eshell/e (file)
-    (find-file file))
-
-  (defun eshell/d (&rest args)
-    (dired (pop args)))
-
-  (defun eshell/gst (&rest args)
-    (magit-status (pop args) nil)
-    (eshell/echo))
 
   (defun eshell/j (&rest query)
     (require 's)
@@ -1350,7 +1324,7 @@ Extensions
              (s-lines)
              (mapcar 's-trim))))
       (message "Matches: %s" matches)
-      (when-let* ((dir (first matches)))
+      (when-let* ((dir (car matches)))
         (eshell/cd dir))))
 #+end_src
 

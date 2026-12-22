@@ -93,7 +93,6 @@ https://hugocisneros.com/org-config/
     org-html-html5-fancy t
     org-html-doctype "html5")
    :config
-   ;; (rb/maybe-load-feature 'ol-notmuch)
    ;; Turn on org-mode minor modes for mails
    (add-hook 'message-mode-hook 'turn-on-orgtbl)
    ;;    (add-hook 'message-mode-hook 'turn-on-orgstruct++)

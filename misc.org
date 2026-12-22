@@ -69,56 +69,8 @@
     (interactive)
     (kill-buffer)
     (delete-window))
-
-  (defun fconcat (dirname fname)
-    "Concatenate a presumed directory name with file name.
-     Is like writing (concat dirname '/' fname)"
-    (when (file-directory-p dirname)
-      (concat dirname "/" fname)))
-
-  (defun add-load-dir (dirname)
-    (add-to-list
-     'load-path (format "~/.emacs.d/site-lisp/%s" (dirname))))
 #+END_SRC
 
-#+BEGIN_SRC emacs-lisp
-  (defun mycaml-match-string (num &optional string)
-
-    "Return string of text matched by last search, without properties.
-  NUM specifies which parenthesized expression in the last regexp.
-  Value is nil if NUMth pair didn't match, or there were less than NUM
-  pairs.  Zero means the entire text matched by the whole regexp or
-  whole string."
-
-    (let* ((data (match-data))
-           (begin (nth (* 2 num) data))
-           (end (nth (1+ (* 2 num)) data)))
-      (if string
-          (substring string begin end)
-        (buffer-substring-no-properties begin end))))
-
-  (defun c-find-alternate-file ()
-    (interactive)
-    (let ((name (buffer-file-name)))
-      (if (string-match "^\\(.*\\)\\.\\(h\\|c\\)$" name)
-          (find-file
-           (concat
-            (mycaml-match-string 1 name)
-            (if (string= "c" (mycaml-match-string 2 name))
-                ".h"
-              ".c"))))))
-
-  (defun cpp-find-alternate-file ()
-    (interactive)
-    (let ((name (buffer-file-name)))
-      (if (string-match "^\\(.*\\)\\.\\(h\\|cpp\\)$" name)
-          (find-file
-           (concat
-            (mycaml-match-string 1 name)
-            (if (string= "cpp" (mycaml-match-string 2 name))
-                ".h"
-              ".cpp"))))))
-#+END_SRC
 
 #+begin_src emacs-lisp
   (defun kill-other-buffers ()
@@ -184,10 +136,6 @@
 
 #+RESULTS:
 : rb/org-meeting-notes
-
-
-#+RESULTS:
-: rb/copy-wlog-export
 
 
 * OCaml
@@ -322,30 +270,6 @@
 #+END_SRC
 
 
-* Loading
-
-#+begin_src emacs-lisp
-  (defun rb/... (str)
-    (message (format "%s ..." str)))
-
-  (defun rb/maybe-load-feature (feature)
-    (unless (require feature nil t)
-      (rb/... (format "Could not find feature %s" feature))))
-#+end_src
-
-* Get mail (first launch)
-
-#+begin_src emacs-lisp
-  (defcustom rb/get-mail-cmd "~/scripts/getmail"
-    ""
-    :type 'string)
-
-  (defun rb/get-mail ()
-    "Call rb/get-mail-cmd"
-    (interactive)
-    (async-shell-command (expand-file-name rb/get-mail-cmd)))
-#+end_src
-
 * Make shell scripts executable on save
 
   Consider files starting with "#!" as executable scripts.
@@ -422,18 +346,6 @@
 
 
 
-* LSP python
-
-  #+begin_src emacs-lisp
-  (defun rb/reload-python-lsp ()
-    "Reset lsp python executable to the current binary for this environment"
-    (interactive)
-    (setq lsp-python-ms-executable
-          (executable-find "python-language-server")))
-  #+end_src
-
-
-  
 * Ansi colors
 
   #+begin_src emacs-lisp 
@@ -455,17 +367,6 @@ Borrowed from https://newbedev.com/how-do-i-display-ansi-color-codes-in-emacs-fo
    :hook (compilation-filter . ansi-color-compilation-filter))
   #+end_src
 
-Older way 
-
-#+begin_src emacs-lisp :tangle no
-  (ignore-errors
-    (require 'ansi-color)
-    (defun my-colorize-compilation-buffer ()
-      (when (eq major-mode 'compilation-mode)
-        (ansi-color-apply-on-region
-         compilation-filter-start (point-max))))
-    (add-hook 'compilation-filter-hook 'my-colorize-compilation-buffer))
-#+end_src
 * Clocktable
 
 #+begin_src emacs-lisp 
@@ -481,33 +382,6 @@ Older way
       (insert
        "\n#+BEGIN: clocktable :scope file :maxlevel 2 :formula %\n#+END:\n\n")))
 #+end_src
-
-
-* COMMENT Some useful commands 
-
-
-#+begin_src emacs-lisp
-  (defun home-manager-update ()
-    "docstring"
-    (interactive)
-    (let ((bufname "*home-manager*"))
-      (set-processs-sentinel
-       (start-process "nix update" bufname "nix-channel" "--update")
-       (lambda (p e)
-         (when (= 0 (process-exit-status p))
-           (start-process "home-manager" bufname "home-manager"
-                          "switch"
-                          "-b"
-                          "backup"))))))
-
-
-  (defhydra
-   hydra-command-utils
-   ()
-   "General hydra to run predefined useful command"
-   ("hm" home-manager-update "Update home manager"))
-#+end_src
-
 
 
 * Undoing some key bindings in local maps

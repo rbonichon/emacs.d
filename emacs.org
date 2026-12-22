@@ -1993,12 +1993,7 @@ hides entries tagged =yt=; ~t~ toggles them in the current filter.
    smtpmail-smtp-server "smtp.gmail.com"
    smtpmail-smtp-service 587
    smtpmail-smtp-user "richard.bonichon@gmail.com"
-   smtpmail-debug-info t
-   smtpmail-starttls-credentials '(("smtp.gmail.com" "587" nil nil))
-   starttls-extra-arguments nil
-   starttls-gnutls-program "gnutls-cli"
-   starttls-extra-arguments nil
-   starttls-use-gnutls t)
+   smtpmail-debug-info t)
   #+end_src
 
   #+RESULTS:

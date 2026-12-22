@@ -730,9 +730,8 @@ From https://github.com/munen/emacs.d/
 
   (org-babel-do-load-languages
    'org-babel-load-languages
-   '((C .t)
+   '((C . t)
      (ocaml . t)
-     (ditaa . t)
      (dot . t)
      (plantuml . t)
      (org . t)
@@ -741,26 +740,18 @@ From https://github.com/munen/emacs.d/
      (gnuplot . t)
      (clojure . t)
      (python . t)
-     (mermaid . t)
      ;      (ledger . t)                         ;
      (emacs-lisp . t)
      (shell . t)
      (haskell . t)))
 
-  (setq org-plantuml-jar-path
-        (expand-file-name "/opt/plantuml/plantuml.jar"))
+  ;; The plantuml executable (from Nix), rather than a jar.
+  (setq org-plantuml-exec-mode 'plantuml)
 
   (setq org-src-fontify-natively t)
 
-  (defun my-org-confirm-babel-evaluate (lang body)
-    (not (string= lang "ditaa"))) ; don't ask for ditaa
-
   ;; Do not ask for confirmation in evaluating babel blocks
   (setq org-confirm-babel-evaluate nil)
-  (setq org-babel-ditaa-java-cmd "/usr/sbin/ditaa")
-
-  (setq org-babel-default-header-args:ditaa nil)
-
 
 
   ;;(setq org-html-htmlize-output-type 'css)

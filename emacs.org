@@ -368,16 +368,22 @@ recipients are managed by hand in =.age-recipients=) and pass.el's otp integrati
 ** Browse URL
 
    #+begin_src emacs-lisp
-  (setq browse-url-browser-function
-        '(("wikipedia\\.org" . browse-url-firefox)
-          ("gitlab" . browse-url-firefox)
-          ("github" . browse-url-firefox)
-          ("thefreedictionary\\.com" . eww-browse-url)
-          ("." . eww-browse-url)))
+  ;; An alist in `browse-url-browser-function' is deprecated: per-URL
+  ;; rules go in `browse-url-handlers', the fallback stays in
+  ;; `browse-url-browser-function'.
+  (setq
+   browse-url-handlers
+   '(("wikipedia\\.org" . browse-url-firefox)
+     ("gitlab" . browse-url-firefox)
+     ("github" . browse-url-firefox)
+     ("thefreedictionary\\.com" . eww-browse-url))
+   browse-url-browser-function 'eww-browse-url)
   (setq
    browse-url-firefox-program "xdg-open"
    browse-url-firefox-arguments nil ;; '("-p" "default")
-   shr-external-browser 'eww-browse-url)
+   ;; `shr-external-browser' is an obsolete alias of this one; setting
+   ;; it before shr loads triggers a defvaralias warning.
+   browse-url-secondary-browser-function 'eww-browse-url)
 #+end_src
 
 ** Shr
@@ -1079,7 +1085,15 @@ See [[https://github.com/purcell/diredfl/][diredfl]] (from Steve Purcell) to ext
    ; or use a nicer switcher, see below)
    :custom (persp-mode-prefix-key (kbd "C-c M-p"))
    ; pick your own prefix key here
-   :config (persp-mode))
+   :config
+   ;; Child frames (corfu's popup, posframes) must not get perspectives:
+   ;; `persp-init-frame' calls `switch-to-buffer' in their dedicated
+   ;; window, which pops to the parent frame before that frame has a
+   ;; perspective table, and `persp-new'/`persp-switch' then recurse
+   ;; until `max-lisp-eval-depth'.
+   (define-advice persp-init-frame (:before-until (frame) skip-child-frames)
+     (frame-parameter frame 'parent-frame))
+   (persp-mode))
 #+end_src
 
 * Projectile

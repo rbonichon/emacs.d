@@ -1,4 +1,7 @@
 ;;; -*- lexical-binding: t; -*-
+;; No garbage collection during startup, package activation included;
+;; init.el restores a working threshold at its end.
+(setq gc-cons-threshold most-positive-fixnum)
 ;;(load-file "~/.emacs.d/rb-theme.el")
 
 ;; Emacs configuration file

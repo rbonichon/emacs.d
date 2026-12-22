@@ -5,10 +5,6 @@
 ;; You may delete these explanatory comments.
 ;;(package-initialize)
 
-;; Make startup faster by reducing the frequency of garbage
-;; collection.  The default is 800 kilobytes.  Measured in bytes.
-(setq gc-cons-threshold most-positive-fixnum)
-
 (require 'use-package)
 
 ;; (load-file "~/.emacs.d/early-init.el")
@@ -69,8 +65,10 @@
 (load (expand-file-name "features/config" user-emacs-directory) t t)
        
 
-;; Make gc pauses faster by decreasing the threshold.
-(setq gc-cons-threshold (* 2 100 100))
+;; Startup ran with GC off (early-init.el); restore a working threshold.
+;; 16 MiB: above the 800 KB default to cut GC frequency, small enough
+;; that each pause stays short.
+(setq gc-cons-threshold (* 16 1024 1024))
 (put 'downcase-region 'disabled nil)
 (put 'upcase-region 'disabled nil)
 

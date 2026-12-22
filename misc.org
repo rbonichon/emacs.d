@@ -19,31 +19,8 @@
     (interactive)
     (find-file my/org-configuration-file))
 
-  (defvar my/init-file "~/.emacs.d/init.el"
-    "Location of init file")
-
-  (defun load-conf-file ()
-    "Load my .emacs file"
-    (interactive)
-    (load-file my/init-file))
-
-
-  ;; (global-set-key (kbd "<f5>") 'open-conf-file)
-  ;; (global-set-key (kbd "<f7>") 'open-org-file)
-  (global-set-key (kbd "<f6>") 'load-conf-file)
-#+END_SRC
-
-#+BEGIN_SRC emacs-lisp
-  (defun my/tangle-dotfiles ()
-    "If the current file is in '~/dotfiles', the code blocks are tangled"
-    (when (equal
-           (file-name-directory
-            (directory-file-name buffer-file-name))
-           (concat (getenv "HOME") "/.emacs.d/"))
-      (org-babel-tangle)
-      (message "%s tangled" buffer-file-name)))
-
-  (add-hook 'after-save-hook #'my/tangle-dotfiles)
+  ;; F6 reloads the whole configuration (mylibs/config-reload.el).
+  (global-set-key (kbd "<f6>") #'rb/config-reload)
 #+END_SRC
 
 #+BEGIN_SRC emacs-lisp

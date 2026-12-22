@@ -942,16 +942,20 @@ From https://github.com/munen/emacs.d/
    #+begin_src emacs-lisp
   ;; remove comments from org document for use with export hook
   ;; https://emacs.stackexchange.com/questions/22574/orgmode-export-how-to-prevent-a-new-line-for-comment-lines
-  (defun delete-org-comments (backend)
-    (cl-loop
-     for comment in
-     (reverse
-      (org-element-map (org-element-parse-buffer) 1 'comment 'identity))
-     do
-     (setf (buffer-substring
-            (org-element-property :begin comment)
-            (org-element-property :end comment))
-           "")))
+  (defun delete-org-comments (_backend)
+    "Delete comment lines, so a comment inside a paragraph does not split it.
+The blank lines after a comment are kept: they still separate paragraphs."
+    (dolist (comment
+             (reverse
+              (org-element-map (org-element-parse-buffer) 'comment #'identity)))
+      (let ((begin (org-element-property :begin comment))
+            (end
+             (save-excursion
+               (goto-char (org-element-property :end comment))
+               (forward-line
+                (- (org-element-property :post-blank comment)))
+               (point))))
+        (delete-region begin end))))
 
   ;; add to export hook
   (add-hook 'org-export-before-processing-hook 'delete-org-comments)

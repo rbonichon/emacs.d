@@ -3730,7 +3730,7 @@ hook was also on a misspelt =nix-ts-qmode-hook= and never ran.)
    ~<left>~ / ~<right>~ after the first invocation; it is left off since
    it changes the behaviour of many other keys.
 
-   #+begin_src emacs-lisp tangle no
+   #+begin_src emacs-lisp :tangle no
   (use-package
    winner
    :ensure nil

@@ -4434,25 +4434,6 @@ feature.
   (use-package gnuplot :ensure t)
 #+end_src
 
-* Aidermacs
-
-#+begin_src emacs-lisp
-  (use-package
-   aidermacs
-   ;; C-c a is org-agenda's
-   :bind (("C-c A" . aidermacs-transient-menu))
-   :config
-   ;; Export the key for the aider subprocess; sourced from auth-source.
-   (setenv "ANTHROPIC_API_KEY" (rb/anthropic-api-key))
-   :custom
-   ; See the Configuration section below
-   (aidermacs-use-architect-mode t)
-   (aidermacs-use-architect-mode t)
-   ; Avoid sending unsupport no-auto-accept-architect flag
-   (aidermacs-auto-accept-architect t)
-   (aidermacs-default-model "claude-3-7-sonnet-latest"))
-#+end_src
-
 * Claude-mode
 
 #+begin_src emacs-lisp

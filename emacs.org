@@ -2502,161 +2502,12 @@ itself, so the context only carries the text."
        mu4e-thread-fold-unread nil ; unread resists folding
        mu4e-thread-fold-single-children nil) ; hiding one child is pointless
       (add-hook 'mu4e-thread-mode-hook #'mu4e-thread-fold-all)))
-  ;;     (use-package mu4e
-  ;;       :ensure mu4e
-  ;;       :config
-  ;;       (setq mu4e-get-mail-command "mbsync -a"
-  ;;             mu4e-change-filenames-when-moving t ; needed for mbsync
-  ;;             mu4e-update-interval (* 5 60)
-  ;;             mu4e-maildir "~/.mail"
-  ;;             mu4e-attachment-dir "~/Downloads"
-  ;;             mu4e-compose-format-flowed t)
-
-  ;;       (setq mu4e-contexts
-  ;;             (list
-  ;;              ;; Work account
-  ;;              (make-mu4e-context
-  ;;               :name "gmail"
-  ;;               :enter-func
-  ;;               (lambda () (mu4e-message "mu4e gmail context"))
-  ;;               :leave-func
-  ;;               (lambda () (setq mu4e-maildir-list nil))
-  ;;               :match-func
-  ;;               (lambda (msg)
-  ;;                 (when msg
-  ;;                   (string-prefix-p "/gmail" (mu4e-message-field msg :maildir))))
-  ;;               :vars '((user-mail-address . "richard.bonichon@gmail.com")
-  ;;                       (user-full-name    . "Richard Bonichon")
-  ;;                       (smtpmail-smtp-server  . "smtp.gmail.com")
-  ;;                       (smtpmail-smtp-service . 587)
-  ;;                       (smtpmail-stream-type  . starttls)
-  ;;                       (smtpmail-starttls-credentials . '(("smtp.gmail.com" "587" nil nil)))
-  ;;                       (starttls-gnutls-program . "gnutls-cli")
-  ;;                       (starttls-extra-arguments . nil)
-  ;;                       (starttls-use-gnutls . t)
-  ;;                       (mu4e-drafts-folder  . "/gmail/[Gmail]/Drafts")
-  ;;                       (mu4e-sent-folder  . "/gmail/[Gmail]/Sent Mail")
-  ;;                       (mu4e-refile-folder  . "/gmail/[Gmail]/All Mail")
-  ;;                       (mu4e-trash-folder  . "/gmail/[Gmail]/Trash")))
-  ;;              (make-mu4e-context
-  ;;               :name "nlabs"
-  ;;               :match-func
-  ;;               (lambda (msg)
-  ;;                 (when msg
-  ;;                   (string-prefix-p "/nlabs" (mu4e-message-field msg :maildir))))
-  ;;               :enter-func
-  ;;               (lambda () (mu4e-message "mu4e nomadic context"))
-  ;;               :leave-func
-  ;;               (lambda () (setq mu4e-maildir-list nil))
-  ;;               :vars '((user-mail-address . "richard.bonichon@nomadic-labs.com")
-  ;;                       (user-full-name    . "Richard Bonichon")
-  ;;                       (smtpmail-smtp-server  . "smtp.gmail.com")
-  ;;                       (smtpmail-smtp-service . 587)
-  ;;                       (smtpmail-stream-type  . starttls)
-  ;;                       (smtpmail-smtp-user  . "richard.bonichon@nomadic-labs.com")
-  ;; ;;                      (smtpmail-starttls-credentials . '(("smtpGmail1" "587" nil nil)))
-  ;;                       (mu4e-drafts-folder  . "/nlabs/[Gmail]/Drafts")
-  ;;                       (mu4e-sent-folder  . "/nlabs/[Gmail]/Sent Mail")
-  ;;                       (mu4e-refile-folder  . "/nlabs/[Gmail]/All Mail")
-  ;;                       (mu4e-trash-folder  . "/nlabs/[Gmail]/Trash")))
-  ;;              )
-  ;;             ))
 #+end_src
 
 #+RESULTS:
 : t
 
 
-
-* Ivy/Counsel
-
-
-  #+begin_src emacs-lisp
-  (use-package
-   ivy
-   :disabled t
-   :defer t
-   :bind
-   (
-    ;;           ("C-x b" . ivy-switch-buffer)
-    ;;           ("C-c C-r" . ivy-resume)
-    ("C-'" . ivy-avy))
-   :init (ivy-mode 1)
-   :config
-   (setq
-    ivy-height 20
-    ivy-wrap t
-    ivy-use-virtual-buffers t
-    enable-recursive-minibuffers t))
-  #+end_src
-
-  #+RESULTS:
-  : ivy-avy
-
-  #+begin_src emacs-lisp
-  (use-package ivy-hydra :defer t :disabled t)
-  #+end_src
-
-  #+RESULTS:
-
-  #+begin_src emacs-lisp
-  (use-package
-   counsel
-   :disabled t
-   :defer t
-   ;; :bind (
-   ;;        ("M-x"     . counsel-M-x)
-   ;;        ("M-y"     . counsel-yank-pop)
-   ;;        ("C-h v"   . counsel-describe-variable)
-   ;;        ("C-h f"   . counsel-describe-function)
-   ;;        ("C-h a"   . counsel-apropos)
-   ;;        ("C-h b"   . counsel-descbinds)
-   ;;        ("C-x C-f" . counsel-find-file)
-   ;;        ("C-x l"   . counsel-locate)
-   ;;        ("C-c k"   . counsel-ag)
-   ;;        ("C-c g"   . counsel-grep)
-   ;;        )
-   )
-  #+end_src
-
-  #+RESULTS:
-
-  #+begin_src emacs-lisp
-  (use-package
-   counsel-projectile
-   :disabled t
-   :defer t
-   ;;    :init
-   ;;    (counsel-projectile-mode)
-   )
-#+end_src
-
-#+RESULTS:
-
-** Swiper
-#+begin_src emacs-lisp
-  (use-package
-   swiper
-   :defer t
-   :disabled t
-   :bind
-   (
-    ;;           ("C-c C-s" . swiper)
-    ;;           ("C-s" . counsel-grep-or-swiper)
-    ))
-#+end_src
-
-#+RESULTS:
-
-** Ivy-pass
-
-   Interface with ~pass~
-
-   #+begin_src emacs-lisp
-  (use-package ivy-pass :defer t :disabled t)
-   #+end_src
-
-   #+RESULTS:
 
 * Windmove
 
@@ -2687,11 +2538,9 @@ itself, so the context only carries the text."
 
 * Direnv
 
-  Use ~M-x direnv-edit~ to edit direnv file dominating current directory.
+  =envrc= applies the =.envrc= of the current project buffer by buffer.
 
 #+begin_src emacs-lisp
-  (use-package direnv :config (direnv-mode) :disabled t)
-
   (use-package envrc :config (envrc-global-mode))
 #+end_src
 
@@ -3035,28 +2884,6 @@ The switch menu also gets a =Magit= entry, and =magit-project-status= replaces
        '("itemize" LaTeX-env-label)
        '("caml_example" LaTeX-env-label))))
 #+end_src
-* COMMENT Dashboard
-
-
-#+BEGIN_SRC emacs-lisp
-  (use-package
-   dashboard
-   :ensure t
-   :after (modus-themes)
-   :config
-   (dashboard-setup-startup-hook)
-   (setq dashboard-items
-         '((recents . 10)
-           (bookmarks . 10)
-           (projects . 10)
-           (agenda . 10)
-           (registers . 5)))
-   (setq dashboard-icon-type 'nerd-icons) ; use `nerd-icons' package
-   (setq dashboard-set-file-icons t)
-   (setq dashboard-set-heading-icons nil))
-#+END_SRC
-
-
 * Lispy
 
 #+BEGIN_SRC emacs-lisp
@@ -3077,8 +2904,6 @@ Autoformatter for elisp code
    :hook (emacs-lisp-mode . elisp-autofmt-mode))
 #+end_src
 
-*
-
 * Nix
 #+begin_src emacs-lisp
   (use-package nix-ts-mode :defer t :mode "\\.nix\\'")
@@ -3095,19 +2920,6 @@ Autoformatter for elisp code
 #+end_src
 
 #+RESULTS:
-
-** Nixpkgs-fmt
-
-   #+BEGIN_SRC emacs-lisp
-  (use-package
-   nixpkgs-fmt
-   :disabled t
-   :hook (nix-mode . nixpkgs-fmt-on-save-mode)
-   :after (nix-mode))
-   #+END_SRC
-
-   #+RESULTS:
-   | nixpkgs-fmt-on-save-mode |
 
 ** Formatting
 
@@ -3137,24 +2949,6 @@ hook was also on a misspelt =nix-ts-qmode-hook= and never ran.)
 #+end_src
 
 
-
-** LSP
-
-#+begin_src emacs-lisp
-  (use-package
-   lsp-python-ms
-   :disabled t
-   :defer t
-   :hook
-   (python-mode
-    .
-    (lambda ()
-      (require 'lsp-python-ms)
-      (lsp)))
-   :init
-   (setq lsp-python-ms-executable
-         (executable-find "python-language-server")))
-#+end_src
 
 ** Blacken
 
@@ -3217,32 +3011,6 @@ hook was also on a misspelt =nix-ts-qmode-hook= and never ran.)
 
    #+RESULTS:
    | merlin-mode |
-
-** Merlin with eldoc
-
-   A nice way to automatically display type hints through Merlin
-
-   https://github.com/Khady/merlin-eldoc
-
-   #+begin_src emacs-lisp
-  (use-package
-   merlin-eldoc
-   :defer t
-   ;;       :ensure t
-   :disabled t
-   :after merlin
-   ;;       :hook (tuareg-mode . merlin-eldoc-setup)
-   :init
-   (setq
-    eldoc-echo-area-use-multiline-p t
-    merlin-eldoc-max-lines 10 ; but no more than 10
-    merlin-eldoc-max-lines-doc 'fit))
-  ;; don't dedicate a line to the documentation
-   #+end_src
-
-   #+RESULTS:
-
-
 
 ** Dune
 
@@ -3333,67 +3101,6 @@ hook was also on a misspelt =nix-ts-qmode-hook= and never ran.)
 
   #+RESULTS:
   : t
-* All the icons ivy
-
-#+begin_src emacs-lisp
-  ;; (use-package all-the-icons-ivy
-  ;;   :init (add-hook 'after-init-hook 'all-the-icons-ivy-setup))
-#+end_src
-
-
-* Slack
-
-  https://github.com/yuya373/emacs-slack
-
-  - Storing links https://github.com/yuya373/emacs-slack/issues/475
-
-  #+begin_src emacs-lisp :tangle no
-  ;; (el-get-bundle yuya373/helm-slack) ;; optional
-  ;; (use-package helm-slack
-  ;; :ensure nil
-  ;; :after (slack helm)
-  ;; :bind (("C-x 4 s" . helm-slack))) ;; optional
-
-  (use-package
-   slack
-   :commands (slack-start)
-   :init
-   (setq slack-buffer-emojify t) ;; if you want to enable emoji, default nil
-   (setq slack-prefer-current-team t)
-   ;;      :chords (("uu" . slack-message-embed-mention))
-   :bind
-   (:map
-    slack-edit-message-mode-map
-    ("C-c u" . slack-message-embed-mention)
-    :map
-    slack-mode-map
-    ("C-n" . slack-buffer-goto-next-message)
-    ("C-p" . slack-buffer-goto-prev-message))
-   :config
-   (slack-register-team
-    :name "tweag"
-    :default t
-    :token
-    (auth-source-pick-first-password
-     :user "rbonichon"
-     :host "tweag.slack.team")
-    :subscribed-channels '(paris-office)
-    :full-and-display-names t)
-   (slack-register-team
-    :name "tezos-dev"
-    :token
-    (auth-source-pick-first-password
-     :user "rbonichon"
-     :host "tezos.slack.team")
-    :subscribed-channels '(mockup-client)
-    :full-and-display-names t))
-
-  (use-package
-   alert
-   :commands (alert)
-   :init (setq alert-default-style 'libnotify))
-  #+end_src
-
 * Rmsbolt
 
 #+begin_src emacs-lisp
@@ -3412,51 +3119,6 @@ hook was also on a misspelt =nix-ts-qmode-hook= and never ran.)
     ("C-<" . mc/mark-previous-like-this)
     ("C-c C-<" . mc/mark-all-like-this)))
   #+end_src
-
-
-* LSP
-
-#+begin_src emacs-lisp
-  (use-package
-   lsp-mode
-   :disabled t
-   :commands lsp lsp-deferred
-   :hook
-   ( ;;(lsp-after-open . lsp-enable-imenu)
-    (lsp-mode . lsp-enable-which-key-integration))
-   :config
-   ;;    (require 'lsp-clients)
-   (setq
-    lsp-prefer-flymake nil
-    lsp-auto-guess-root t ; Detect project root
-    lsp-keep-workspace-alive nil ; Auto-kill LSP server
-    lsp-prefer-capf t
-    lsp-enable-indentation nil
-    lsp-enable-on-type-formatting nil))
-
-  (use-package
-   lsp-ui
-   :disabled t
-   :after lsp
-   :config
-   (define-key
-    lsp-ui-mode-map
-    [remap xref-find-definitions]
-    #'lsp-ui-peek-find-definitions)
-   (define-key
-    lsp-ui-mode-map
-    [remap xref-find-references]
-    #'lsp-ui-peek-find-references)
-   (setq
-    lsp-ui-sideline-enable t
-    lsp-ui-sideline-update-mode 'line
-    lsp-ui-sideline-show-code-actions t
-    lsp-ui-sideline-show-hover t
-    lsp-ui-doc-enable t
-    lsp-ui-flycheck-enable t
-    lsp-ui-imenu-enable t
-    lsp-ui-sideline-ignore-duplicate t))
-#+end_src
 
 
 * Ace window
@@ -3750,16 +3412,6 @@ Returns a cons of the `elfeed-search-entry' type and the entry's link."
    (add-to-list
     'embark-keymap-alist
     '(elfeed-search-entry . rb/elfeed-search-embark-map)))
-
-  ;; ;; Consult users will also want the embark-consult package.
-  ;; (use-package embark-consult
-  ;;   :ensure t
-  ;;   :after (embark consult)
-  ;;   :demand t ; only necessary if you have the hook below
-  ;;   ;; if you want to have consult previews as you move around an
-  ;;   ;; auto-updating embark collect buffer
-  ;;   :hook
-  ;;   (embark-collect-mode . consult-preview-at-point-mode))
   #+end_src
 
 
@@ -4148,38 +3800,6 @@ never inline it here.
     :models '(phi3 mistral:latest)))
 #+end_src
 
-* ChatGPT
-
-See https://github.com/xenodium/chatgpt-shell
-
-#+begin_src emacs-lisp :tangle no
-  (defun load-library-if-exists (libpath)
-    "docstring"
-    (when (or (file-exists-p (concat libpath ".el"))
-              (file-exists-p (concat libpath ".elc")))
-      (load-library libpath)))
-
-  (load-library-if-exists "~/.emacs.d/chatgpt-shell/shell-maker")
-
-  (with-eval-after-load "~/.emacs.d/chatgpt-shell/chatgpt-shell"
-    (setq chatgpt-shell-openai-key
-          (lambda ()
-            (nth 0 (process-lines "pass" "show" "openai-key")))))
-
-  (with-eval-after-load "~/.emacs.d/chatgpt-shell/ob-chatgpt-shell"
-    (require 'ob-chatgpt-shell)
-    (ob-chatgpt-shell-setup))
-#+end_src
-
-
-* Ag
-
- Disabled since ~rg~ covers the same functionality.
-
-#+begin_src emacs-lisp
-  (use-package ag :commands (ag ag-regexp) :disabled t)
-#+end_src
-
 * Helpful
 
 
@@ -4379,34 +3999,6 @@ and filters. Recheck it after updating beads.el (=:rev :newest=).
     :filter-return #'rb/beads-client-show-unwrap))
 
   (use-package beads-br :load-path "~/.emacs.d/mylibs/" :after beads)
-#+end_src
-
-* Consult-omni
-
-Example configurations at https://github.com/armindarvish/consult-omni?tab=readme-ov-file#drop-in-example-configs
-
-#+begin_src emacs-lisp 
-  ;;   (use-package consult-omni
-  ;;     :quelpa (consult-omni
-  ;;              :fetcher github
-  ;;              :repo "armindarvish/consult-omni")
-  ;;     :after consult
-  ;;     :custom
-  ;;      ;; General settings that apply to all sources
-  ;;     (consult-omni-show-preview t) ;;; show previews
-  ;;     (consult-omni-preview-key "C-o") ;;; set the preview key to C-o
-  ;;     :config
-  ;;     ;; Load Sources Core code
-  ;; ;;    (require 'consult-omni-sources)
-  ;;     ;; Load Embark Actions
-  ;; ;;    (require 'consult-omni-embark)
-
-  ;;     ;; Only load wikipedia source
-  ;;     (setq consult-omni-sources-modules-to-load (list 'consult-omni-wikipedia))
-  ;;     (consult-omni-sources-load-modules)
-
-  ;;     ;;; Set your shorthand favorite interactive command
-  ;;     (setq consult-omni-default-interactive-command #'consult-omni-wikipedia))
 #+end_src
 
 * Prodigy

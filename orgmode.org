@@ -35,14 +35,11 @@ https://hugocisneros.com/org-config/
    ;; unfold everything when resolving conflicts through ediff
    (add-hook 'ediff-prepare-buffer-hook #'outline-show-all)
    (add-hook 'org-after-todo-statistics-hook 'org-summary-todo)
-   (defvar rb/org-main-file (rb/in-org-dir "tasks.org"))
    (setq
     org-image-actual-width nil
     org-use-speed-commands t
     org-directory "~/documents/org"
     org-default-notes-file (rb/in-org-dir "notes.org")
-    org-gcal-file (rb/in-org-dir "gcal.org")
-    org-ical-file (rb/in-org-dir "cal.org")
     org-highest-priority ?A
     org-lowest-priority ?I
     org-default-priority ?I
@@ -113,24 +110,6 @@ https://hugocisneros.com/org-config/
 ** Org modules
 
    #+begin_src emacs-lisp
-  ;; (setq org-modules
-  ;;       '(
-  ;;         org-gnus
-  ;;         org-info
-  ;;         org-habit
-  ;;         org-irc
-  ;;         org-mouse
-  ;;         org-protocol
-  ;;         org-annotate-file
-  ;;         org-eval
-  ;;         org-expiry
-  ;;         org-interactive-query
-  ;;         org-collector
-  ;;         org-panel
-  ;;         org-screen
-  ;;         org-toc))
-  ;; (eval-after-load 'org '(org-load-modules-maybe t))
-
   ;; Prepare stuff for org-export-backends
   (setq
    org-export-backends '(org latex icalendar html ascii)
@@ -138,17 +117,6 @@ https://hugocisneros.com/org-config/
   ;; org-export-in-background t)
    #+end_src
 
-* Stripe buffer
-
-#+begin_src emacs-lisp
-  (use-package
-   stripe-buffer
-   :ensure t
-   :defer 2
-   :config
-   ;; (add-hook 'org-mode-hook 'turn-on-stripe-table-mode)
-   )
-#+end_src
 * Org-journal
 
 #+begin_src emacs-lisp
@@ -161,18 +129,6 @@ https://hugocisneros.com/org-config/
 #+end_src
 
 * ICal
-#+begin_src emacs-lisp
-  ;; (use-package ical-pull
-  ;; :defer t
-  ;; :after org
-  ;; :ensure t
-  ;; :config
-  ;; (setq ical-pull-list
-  ;;       '("http://is005961.intra.cea.fr:8091/seminars/ical/feed.ics")
-  ;;       ical-pull-file org-ical-file
-  ;;       ))
-#+end_src
-
 #+begin_src emacs-lisp
   (add-to-list 'auto-mode-alist '("\\.org$" . org-mode))
   ;;  (require 'org-contacts)
@@ -192,23 +148,6 @@ https://hugocisneros.com/org-config/
 #+end_src
 
 
-
-* GCal sync
-
-Thanks to M. Zamansky's video and blog post
-
-#+begin_src emacs-lisp
-  ;; (use-package org-gcal
-  ;;   :disabled t
-  ;;   :after org
-  ;;   :config
-  ;;   (setq org-gcal-client-id (auth-source-pick-first-password :host "gcal.client-id")
-  ;;         org-gcal-client-secret (auth-source-pick-first-password :host "gcal.client-secret")
-  ;;         org-gcal-file-alist '(
-  ;;                               ("richard.bonichon@gmail.com" .  "~/documents/org/gcal.org")
-  ;;                               )
-  ;;   ))
-#+end_src
 
 * Prettier bullets
 
@@ -241,25 +180,6 @@ Thanks to M. Zamansky's video and blog post
    :after (org)
    :config (global-org-modern-mode))
 #+end_src
-* Pomodoro
-      #+begin_src emacs-lisp
-  (use-package
-   org-pomodoro
-   :disabled t
-   :bind (("C-c C-x C-o" . org-pomodoro))
-   :config
-   (add-hook
-    'org-pomodoro-started-hook
-    (lambda ()
-      (shell-command
-       "notify-send \"org-pomodoro\" \"Pomodoro started!\"")))
-   (add-hook
-    'org-pomodoro-finished-hook
-    (lambda ()
-      (shell-command
-       "notify-send \"org-pomodoro\" \"Take a break.\""))))
-#+end_src
-
 * Export options
 
 #+begin_src emacs-lisp
@@ -268,12 +188,6 @@ Thanks to M. Zamansky's video and blog post
   (use-package ox-reveal :defer t :after org)
 
   (use-package ox-ioslide :defer t :after org)
-
-  (use-package
-   org-trello
-   :after org
-   :disabled t
-   :init (setq org-trello-current-prefix-keybinding "C-c o"))
 
   (use-package
    org-tree-slide
@@ -482,14 +396,6 @@ From https://github.com/munen/emacs.d/
  : t
 
  #+begin_src emacs-lisp
-  (setq myorg-contacts-file "~/documents/org/contacts.org")
-  ;; (add-to-list
-  ;;  'org-capture-templates
-  ;;  '("o" "Contacts" entry (file myorg-contacts-file)
-  ;;    "* %(org-contacts-template-name)
-  ;;      :PROPERTIES:
-  ;;     :EMAIL: %(org-contacts-template-email)
-  ;;     :END:"))
 
   ;; Keywords
   (setq org-todo-keywords
@@ -742,11 +648,6 @@ From https://github.com/munen/emacs.d/
 
  #+begin_src emacs-lisp
 
-  ;;shortcut to open main org file
-  (defun gtd ()
-    (interactive)
-    (find-file (concat org-directory "/notes.org")))
-
   ;; org files to consider for agenda listings
   ;; set archive directory too
   (let ((archive_dir (concat org-directory "/archive/")))
@@ -827,20 +728,6 @@ From https://github.com/munen/emacs.d/
   ;;(setq org-agenda-include-diary t)
   ;;(require 'remember)
 
-  ;; (use-package ob-python
-  ;;   :defer t
-  ;;   :commands (org-babel-execute:python))
-
-  ;; (use-package ob-ocaml
-  ;;   :defer t
-  ;;   :commands (org-babel-execute:ocaml))
-
-  ;; (use-package ob-shell
-  ;;   :defer t
-  ;;   :commands (org-babel-execute:shell
-  ;;              org-babel-execute:bash))
-
-
   (org-babel-do-load-languages
    'org-babel-load-languages
    '((C .t)
@@ -875,46 +762,15 @@ From https://github.com/munen/emacs.d/
   (setq org-babel-default-header-args:ditaa nil)
 
 
-  ;; Everything in lowercase please for template expansions
-  ;; (setq org-structure-template-alist
-  ;;       (quote( ("s" "#+begin_src ?\n\n#+end_src" "<src lang=\"?\">\n\n</src>")
-  ;;               ("e" "#+begin_example\n?\n#+end_example" "<example>\n?\n</example>")
-  ;;               ("q" "#+begin_quote\n?\n#+end_quote" "<quote>\n?\n</quote>")
-  ;;               ("v" "#+begin_verse\n?\n#+end_verse" "<verse>\n?\n</verse>")
-  ;;               ("c" "#+begin_center\n?\n#+end_center" "<center>\n?\n</center>")
-  ;;               ("l" "#+begin_latex\n?\n#+end_latex"
-  ;;                "<literal style=\"latex\">\n?\n</literal>")
-  ;;               ("L" "#+latex: "
-  ;;                "<literal style=\"latex\">?</literal>")
-  ;;               ("h" "#+begin_html\n?\n#+end_html"
-  ;;                "<literal style=\"html\">\n?\n</literal>")
-  ;;               ("H" "#+html: " "<literal style=\"html\">?</literal>")
-  ;;               ("a" "#+begin_ascii\n?\n#+end_ascii")
-  ;;               ("A" "#+ascii: ")
-  ;;               ("i" "#+index: ?" "#+index: ?")
-  ;;               ("I" "#+include %file ?" "<include file=%file markup=\"?\">"))))
 
   ;;(setq org-html-htmlize-output-type 'css)
 
 
   (require 'ox-publish)
-  (setq org-publish-project-alist
-        '(("dim0436"
-           :base-directory "~/dim0436/"
-           :base-extension "org"
-           :publishing-directory "~/documents/www/dim0436"
-           :recursive t
-           :publishing-function org-html-publish-to-html
-           :headline-levels 4
-           :auto-preamble t)))
 
   ;;(require 'ox-beamer)
   (setq org-beamer-environments-extra
         '(("lemma" "l" "\\begin{lemma}%a%U" "\\end{lemma}")))
-
-  ;; Org-mode related
-  ;; (global-set-key (kbd "C-c C-x C-i") 'org-pomodoro)
-  ;; (global-set-key (kbd "C-c C-x C-o") 'org-pomodoro)
  #+end_src
 
 ** Comment / export / paragraph
@@ -942,19 +798,6 @@ The blank lines after a comment are kept: they still separate paragraphs."
   ;; add to export hook
   (add-hook 'org-export-before-processing-hook 'delete-org-comments)
    #+end_src
-
-
-* Ob-async
-
-  Allows to execute org-babel code blocks asynchronously.
-  To use it add =:async= to header-args of the block.
-
-#+begin_src emacs-lisp
-  (use-package
-   ob-async
-   :disabled t ; :ensure t
-   :after org)
-#+end_src
 
 
 * Graphql
@@ -1024,43 +867,6 @@ The blank lines after a comment are kept: they still separate paragraphs."
     ")))))
 #+end_src
 
-** Bibtex
-
-   #+begin_src emacs-lisp
-  ;; (use-package org-roam-bibtex
-  ;;        :after org-roam
-  ;;        :hook (org-roam-mode . org-roam-bibtex-mode)
-  ;;        :bind (:map org-mode-map
-  ;;                    (("C-c n a" . orb-note-actions)))
-  ;;        :config
-  ;;        (setq org-roam-bibtex-preformat-keywords
-  ;;              '("=key=" "title" "url" "file" "author-or-editor" "keywords"))
-  ;;        (setq orb-templates
-  ;;              '(("r" "ref" plain (function org-roam-capture--get-point)
-  ;;                 ""
-  ;;                 :file-name "references/${slug}"
-  ;;                 :head "#+TITLE: ${=key=}: ${title}\n#+ROAM_KEY: ${ref}
-
-  ;;      - tags ::
-  ;;      - keywords :: ${keywords}
-
-  ;;      \n* ${title}\n  :PROPERTIES:\n  :Custom_ID: ${=key=}\n  :URL: ${url}\n  :AUTHOR: ${author-or-editor}\n  :NOTER_DOCUMENT: %(orb-process-file-field \"${=key=}\")\n  :NOTER_PAGE: \n  :END:\n\n"
-  ;; o
-  ;;                 :unnarrowed t))))
-   #+end_src
-
-
-** Company
-
- Enable some form of completion for org-roam.
-
- #+begin_src emacs-lisp
-  ;; (use-package company-org-roam
-  ;;   :config
-  ;;   (add-to-list 'company-backends 'company-org-roam))
-  ;;   ;; (set (make-local-variable 'company-backends) '(company-org-roam company-yasnippet company-dabbrev)))
-   #+end_src
-
 * Org super agenda
 
   #+begin_src emacs-lisp
@@ -1077,20 +883,6 @@ The blank lines after a comment are kept: they still separate paragraphs."
       :height 1.1
       :slant italic
       :box t))))
-  #+end_src
-
-
-* Org-pomodoro
-
-  #+begin_src emacs-lisp
-  (use-package
-   org-pomodoro
-   :after org
-   :ensure t
-   :disabled t
-   :custom (org-pomodoro-short-break-length 17)
-   (org-pomodoro-long-break-frequency 100000) ;; big enough value to never be triggered
-   (org-pomodoro-length 52))
   #+end_src
 
 

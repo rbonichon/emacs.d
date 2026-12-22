@@ -25,8 +25,6 @@
 
 ;; Display line and column please
 (column-number-mode t)
-;;(line-number-mode t)
-(setq global-hl-mode t)
 
 (setq initial-scratch-message "") ;; Uh, I know what Scratch is for
 

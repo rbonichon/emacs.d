@@ -3863,19 +3863,20 @@ hook was also on a misspelt =nix-ts-qmode-hook= and never ran.)
    :init
    ;; ;; open pdfs scaled to fit page
    (setq-default pdf-view-display-size 'fit-page)
+   ;; The AUCTeX viewer ("PDF Tools") is set in the LaTeX section.
    ;; ;; automatically annotate highlights
    (setq
     pdf-annot-activate-created-annotations t
-    TeX-view-program-selection '((output-pdf "pdf-tools"))
-    TeX-view-program-list '(("pdf-tools" "TeX-pdf-tools-sync-view"))
-    pdf-misc-print-programm "/usr/sbin/lp"
-    pdf-misc-print-programm-args
-    '("-d bresil"
-      "-o fitplot"
-      "-o media=a4"
-      "-o sides=two-sided-long-edge")))
-  (require 'pdf-occur)
-  (pdf-tools-install t)
+    pdf-misc-print-program-executable (executable-find "lp")
+    ;; One argument per element: lp gets them as separate argv.
+    pdf-misc-print-program-args
+    '("-d" "OfficeJet9010"
+      "-o" "fitplot"
+      "-o" "media=a4"
+      "-o" "sides=two-sided-long-edge"))
+   ;; Installs pdf-tools the first time a PDF is opened, rather than
+   ;; loading it at startup.
+   (pdf-loader-install t))
   #+end_src
 
 ** Documentation

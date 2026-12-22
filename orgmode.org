@@ -830,9 +830,6 @@ From https://github.com/munen/emacs.d/
   (add-hook 'org-mode-hook 'rb/org-local-set-keys)
 
   (defun custom-org-agenda-mode-defaults ()
-    (org-defkey org-agenda-mode-map "W" 'oh/agenda-remove-restriction)
-    (org-defkey org-agenda-mode-map "N" 'oh/agenda-restrict-to-subtree)
-    (org-defkey org-agenda-mode-map "P" 'oh/agenda-restrict-to-project)
     (org-defkey org-agenda-mode-map "q" 'bury-buffer)
     (org-defkey org-agenda-mode-map "I" 'org-clock-in)
     (org-defkey org-agenda-mode-map "O" 'org-clock-out)

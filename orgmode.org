@@ -91,7 +91,7 @@ https://hugocisneros.com/org-config/
     org-highlight-latex-and-related '(latex)
     ;; use html5 on html exports
     org-html-html5-fancy t
-    org-html-doctype-alist "html5")
+    org-html-doctype "html5")
    :config
    ;; (rb/maybe-load-feature 'ol-notmuch)
    ;; Turn on org-mode minor modes for mails

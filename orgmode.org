@@ -26,7 +26,7 @@ https://hugocisneros.com/org-config/
     ("C-c r" . org-capture)
     ("<f9>" . org-capture)
     ("C-c a" . org-agenda)
-    ("C-c b" . org-iswitchb))
+    ("C-c b" . org-switchb))
    :hook (org-mode . visual-line-mode)
    :pin gnu
    :mode (("\\.org$" . org-mode))

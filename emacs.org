@@ -493,7 +493,6 @@ for myself.
   ;; End of generic option
   ;; Use marmalade, melpa, ... and other package list
 
-  (setq gnutls-algorithm-priority "NORMAL:-VERS-TLS1.3")
   (require 'package)
 
   (setq
@@ -504,14 +503,8 @@ for myself.
      ("melpa" . "https://melpa.org/packages/"))
    package-archive-priorities '(("gnu" . 5) ("melpa-stable" . 6) ("nongnu" . 8) ("melpa" . 10)))
 
-  (package-initialize)
-  ;; if use-package is not found uncomment the line below
-  ;;  (package-refresh-contents)
-
-  ;;  (unless package-refresh-contents (package-refresh-contents))
-
-  (unless (package-installed-p 'use-package)
-    (package-install 'use-package))
+  ;; Packages are already activated before init.el runs
+  ;; (package-enable-at-startup), and use-package is built in.
 
   (setq use-package-verbose t)
   (setq use-package-always-ensure t)

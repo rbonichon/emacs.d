@@ -288,15 +288,13 @@ Thanks to M. Zamansky's video and blog post
 
 #+begin_src emacs-lisp
   (require 'ox-latex)
+  ;; Source blocks with minted (pygmentize, from Nix), which needs
+  ;; -shell-escape.
   (setq
-   pdflatex_cmd
-   "pdflatex -shell-escape -interaction nonstopmode -output-directory %o %f")
-
-  (setq
-   org-export-latex-listings 'minted
-   org-export-latex-custom-lang-environments '((emacs-lisp "common-lispcode"))
-   org-export-latex-minted-options '(("frame" "lines") ("fontsize" "\\scriptsize") ("linenos" ""))
-   org-latex-to-pdf-process '(pdflatex_cmd pdflatex_cmd pdflatex_cmd))
+   org-latex-src-block-backend 'minted
+   org-latex-minted-options '(("frame" "lines") ("fontsize" "\\scriptsize") ("linenos" ""))
+   org-latex-pdf-process
+   '("latexmk -f -pdf -%latex -shell-escape -interaction=nonstopmode -output-directory=%o %f"))
 
   (add-to-list
    'org-latex-classes

@@ -819,14 +819,13 @@ From https://github.com/munen/emacs.d/
     (interactive)
     (find-file "~/documents/org/notes.org"))
 
+  ;; C-c l and C-c a are global (see the org use-package).  F8 stays
+  ;; free for org-tree-slide-mode, so the time range moves to F7.
   (defun rb/org-local-set-keys ()
     "local keymap for org-mode"
-    (interactive "P")
-    (local-set-key (kbd "C-c l") 'org-store-link)
-    (local-set-key (kbd "C-c a") 'org-agenda)
     (local-set-key (kbd "C-c o") 'rb/org-notes)
-    (local-set-key (kbd "<f8>") 'org-timerange)
-    (local-set-key (kbd "<f10>") 'org-export-beamer-as-pdf))
+    (local-set-key (kbd "<f7>") 'org-timerange)
+    (local-set-key (kbd "<f10>") 'org-beamer-export-to-pdf))
 
   (add-hook 'org-mode-hook 'rb/org-local-set-keys)
 

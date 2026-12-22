@@ -710,7 +710,7 @@ for myself.
   (use-package
    dired-x
    :ensure nil
-   :hook (dired-mode-hook . dired-x-dired-mode)
+   :hook (dired-mode . dired-x-dired-mode)
    :config
    (setq
     dired-clean-up-buffers-too t

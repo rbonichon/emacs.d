@@ -1265,13 +1265,13 @@ subdirectory. Each =* Day N= heading is treated as a 30-min
 session.
 
 Bindings:
-- =C-c s n= → =rb/study-next= : from a file inside a plan
+- =C-c S n= → =rb/study-next= : from a file inside a plan
   directory, open the first TODO session in that plan; narrow,
   clock in, start a 30-min timer.
-- =C-c s p= → =rb/study-next-in-plan= : prompt for which plan
+- =C-c S p= → =rb/study-next-in-plan= : prompt for which plan
   (subdirectory of =rb/study-plans-root=); default is the
   last-chosen plan. Same launch behaviour as =rb/study-next=.
-- =C-c s d= → =rb/study-done= : mark current session DONE, clock
+- =C-c S d= → =rb/study-done= : mark current session DONE, clock
   out, stop timer, widen.
 
 #+begin_src emacs-lisp
@@ -1375,10 +1375,12 @@ Bindings:
       (org-timer-stop))
     (widen))
 
+  ;; Under C-c S: C-c s is the global project scratch (misc.org), which
+  ;; a C-c s prefix in org-mode-map would hide in Org buffers.
   (with-eval-after-load 'org
-    (define-key org-mode-map (kbd "C-c s n") #'rb/study-next)
-    (define-key org-mode-map (kbd "C-c s p") #'rb/study-next-in-plan)
-    (define-key org-mode-map (kbd "C-c s d") #'rb/study-done))
+    (define-key org-mode-map (kbd "C-c S n") #'rb/study-next)
+    (define-key org-mode-map (kbd "C-c S p") #'rb/study-next-in-plan)
+    (define-key org-mode-map (kbd "C-c S d") #'rb/study-done))
 #+end_src
 
 * Weekly planning

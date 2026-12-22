@@ -2320,7 +2320,7 @@ function of notmuch.
   ;; matching context fall back to notmuch's default (primary/other_email).
   (defun rb/mu4e-maildir-of-file (file)
     "Return the mu4e maildir (e.g. \"/pardel/Inbox\") for absolute FILE, or nil."
-    (let ((root (directory-file-name (expand-file-name mu4e-maildir)))
+    (let ((root (directory-file-name (expand-file-name (notmuch-database-path))))
           (f (expand-file-name file)))
       (when (string-prefix-p root f)
         (let ((dir (file-name-directory (substring f (length root)))))

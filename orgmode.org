@@ -1007,12 +1007,9 @@ From https://github.com/munen/emacs.d/
    org-roam
    :ensure t
    :after org
-   :hook (after-init . org-roam-mode)
+   :hook (after-init . org-roam-db-autosync-mode)
    :custom
    (org-roam-directory (concat org-directory "/" "zknotes"))
-   (org-roam-buffer-position 'bottom)
-   (org-roam-buffer-height 0.2)
-   (org-roam-completion-system 'helm)
    :bind
    (("C-c n l" . org-roam-buffer-toggle)
     ("C-c n f" . org-roam-node-find)
@@ -1021,15 +1018,14 @@ From https://github.com/munen/emacs.d/
     ("C-c n c" . org-roam-capture)
     ;; Dailies
     ("C-c n j" . org-roam-dailies-capture-today)
-    ("C-c n t" . org-roam-dailies-find-today)
-    ("C-c n n" . org-roam-find-next-note)
-    ("C-c n p" . org-roam-find-previous-note))
+    ("C-c n t" . org-roam-dailies-goto-today)
+    ("C-c n n" . org-roam-dailies-goto-next-note)
+    ("C-c n p" . org-roam-dailies-goto-previous-note))
    :config
    ;; If you're using a vertical completion framework, you might want a more informative completion interface
    (setq org-roam-node-display-template
          (concat
           "${title:*} " (propertize "${tags:10}" 'face 'org-tag)))
-   (org-roam-db-autosync-mode)
    (setq org-roam-dailies-capture-templates
          `(("d"
             "default"

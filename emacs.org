@@ -1079,8 +1079,8 @@ See [[https://github.com/purcell/diredfl/][diredfl]] (from Steve Purcell) to ext
   (use-package
    perspective
    :bind
-   (("C-x b" . persp-switch-to-buffer*)
-    ("C-x k" . persp-kill-buffer*)
+   ;; C-x b stays consult-buffer (see Consult).
+   (("C-x k" . persp-kill-buffer*)
     ("C-x C-b" . persp-list-buffers))
    ; or use a nicer switcher, see below)
    :custom (persp-mode-prefix-key (kbd "C-c M-p"))
@@ -1273,8 +1273,9 @@ See [[https://github.com/purcell/diredfl/][diredfl]] (from Steve Purcell) to ext
 
 
    #+begin_src emacs-lisp
-  ;; avy replaces ace-jump-mode (unmaintained since 2014) on the same key.
-  (use-package avy :bind ("C-." . avy-goto-char-timer))
+  ;; avy replaces ace-jump-mode (unmaintained since 2014).  C-. belongs
+  ;; to embark-act, so avy goes on C-:.
+  (use-package avy :bind ("C-:" . avy-goto-char-timer))
    #+end_src
 
 

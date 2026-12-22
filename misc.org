@@ -236,8 +236,6 @@
           (setq list (cdr list))))
       (string-join (reverse params) "\n")))
 
-  (rb/ocaml-pp-argtypes '("foo" "bar" "baz"))
-
   ;; require merlin / tuareg
   ;;
   ;; when pointing at type it produces
@@ -305,7 +303,7 @@
                               ocaml-val-type
                               "->" t split-string-default-separators)))
                        (message "%s" arg-types)
-                       (format "(** [%s] \n%n*)\n%s %s: %s"
+                       (format "(** [%s] \n%s*)\n%s %s: %s"
                                ocaml-identifier
                                (rb/ocaml-pp-argtypes arg-types)
                                ocaml-kw-type

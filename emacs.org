@@ -2902,6 +2902,42 @@ hook was also on a misspelt =nix-ts-qmode-hook= and never ran.)
    :diminish ace-window-mode)
   #+end_src
 
+* C-u C-x 1: really one window
+
+  ~C-x 1~ spares side windows that carry ~no-delete-other-windows~ (the
+  =nng-play= layout, for instance).  With a prefix argument it binds
+  ~ignore-window-parameters~ and keeps only one window.  Called from a
+  side window, it first shows that buffer in the main window, so the
+  window that remains is an ordinary one, not a side window filling
+  the frame.
+
+  #+begin_src emacs-lisp
+  (defun rb-delete-other-windows (&optional all)
+    "Like `delete-other-windows'; with prefix ALL, ignore window parameters.
+  Side windows and windows marked `no-delete-other-windows' are then
+  deleted too."
+    (interactive "P")
+    (if (not all)
+        (call-interactively #'delete-other-windows)
+      (let ((window (selected-window)))
+        (when (window-parameter window 'window-side)
+          ;; The most recently used ordinary window: the main window
+          ;; itself may be split, hence not live.
+          (let ((buffer (window-buffer window))
+                (main (car (sort (seq-remove
+                                  (lambda (w) (window-parameter w 'window-side))
+                                  (window-list nil 'nomini))
+                                 (lambda (a b)
+                                   (> (window-use-time a) (window-use-time b)))))))
+            (set-window-buffer main buffer)
+            (setq window main)
+            (select-window main)))
+        (let ((ignore-window-parameters t))
+          (delete-other-windows window)))))
+
+  (keymap-global-set "C-x 1" #'rb-delete-other-windows)
+  #+end_src
+
 * Window management
 
   =ace-window= (above) and =windmove= handle /moving between/ windows.

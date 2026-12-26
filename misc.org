@@ -117,133 +117,210 @@
 
 * OCaml
 
+  ~rb/ocaml-export-at-point~ appends the signature of the definition at
+  point to the =.mli= next to the =.ml=: ~val~ with an ocamldoc stub for
+  a ~let~, ~module M : sig … end~ for a module, and the declaration for a
+  ~type~.  Types come from merlin, so ~merlin-mode~ must be on.
 
 #+BEGIN_SRC emacs-lisp
-  ;; Control whether to add ;; at the end of the declaration
-  ;; TODO: look in tuareg whether there is a similar thing
-  (defvar rb/ocaml/commacomma-ends-sentence t)
+  (defvar rb/ocaml/commacomma-ends-sentence nil
+    "Non-nil to end each signature item inserted in the .mli with \";;\".")
+
+  (defun rb/ocaml-split-arrows (type)
+    "Split the OCaml TYPE on its top-level arrows.
+  Arrows inside (), [], {} or an object type <...> stay in their part.
+  The > of an arrow, and the < or > of a polymorphic variant ([< ...],
+  [> ...]), are not brackets."
+    (let ((stack nil) (start 0) (parts nil) (len (length type)) (i 0))
+      (while (< i len)
+        (let ((c (aref type i))
+              (prev (and (> i 0) (aref type (1- i)))))
+          (cond
+           ((memq c '(?\( ?\[ ?{)) (push c stack))
+           ((and (eq c ?<) (not (eq prev ?\[))) (push c stack))
+           ((memq c '(?\) ?\] ?})) (pop stack))
+           ((and (eq c ?>) (eq (car stack) ?<) (not (eq prev ?-))) (pop stack))
+           ((and (null stack) (eq c ?-) (< (1+ i) len) (eq (aref type (1+ i)) ?>))
+            (push (substring type start i) parts)
+            (setq start (+ i 2))
+            (setq i (1+ i)))))
+        (setq i (1+ i)))
+      (mapcar (lambda (part) (string-trim (replace-regexp-in-string "[ \t\n]+" " " part)))
+              (nreverse (cons (substring type start) parts)))))
 
   (defun rb/ocaml-pp-argtypes (argtypes)
-    "docstring"
-    (let ((list argtypes)
-          (param-stack)
-          (current-param)
-          (params))
-      (while list
-        (let
-            ((ocamldoc-keyword
-              (if (consp (cdr list)) ;; the last type is the return type
-                  "@param"
-                "@return"))
-             (param (car list)))
-          (cond
-           ((string-equal (substring param 0 1) "(")
-            (progn
-              ;; this starts a function type
-              (push current-param param-stack)
-              (push ocamldoc-keyword param-stack)
-              (setq current-param (substring param 1))))
-           ((string-equal (substring param -1) ")")
-            (progn
-              (push (concat
-                     (pop param-stack)
-                     " "
-                     current-param
-                     " -> "
-                     (substring param 0 -1))
-                    params)
-              (setq current-param (pop param-stack))))
-           (param-stack
-            ;; we're handling a function
-            (setq current-param (concat current-param " -> " param)))
-           (t
-            (push (format "%s %s" ocamldoc-keyword param) params)))
-          (setq list (cdr list))))
-      (string-join (reverse params) "\n")))
+    "Return ocamldoc @param and @return lines for ARGTYPES, one per line.
+  ARGTYPES is the output of `rb/ocaml-split-arrows': the last element is
+  the result type.  A labelled argument x:t (merlin's spelling), ~x:t or
+  ?x:t is documented as x;
+  the others as argN, N being their position.  A value that is not a
+  function (a single element) gets no line."
+    (when (cdr argtypes)
+      (let ((n 0))
+        (string-join
+         (append
+          (mapcar (lambda (arg)
+                    (setq n (1+ n))
+                    (if (string-match "\\`[~?]?\\([a-z_][A-Za-z0-9_']*\\):\\(.*\\)\\'" arg)
+                        (format "@param %s %s" (match-string 1 arg) (match-string 2 arg))
+                      (format "@param arg%d %s" n arg)))
+                  (butlast argtypes))
+          (list (format "@return %s" (car (last argtypes)))))
+         "\n"))))
 
-  ;; require merlin / tuareg
-  ;;
-  ;; when pointing at type it produces
-  ;; val type: type 'a printable = 'a * (Format.formatter -> 'a -> unit) ;;
+  (defun rb/ocaml-signature (kind name type)
+    "Return the .mli item of the definition NAME of KIND, of type TYPE.
+  KIND is \"val\", \"module\" or nil for a type declaration, which merlin
+  already prints as a whole: TYPE is then the item."
+    (concat
+     (pcase kind
+       ("val"
+        (let ((doc (rb/ocaml-pp-argtypes (rb/ocaml-split-arrows type))))
+          (format "(** [%s]%s *)\nval %s : %s"
+                  name
+                  (if doc
+                      (concat "\n" (replace-regexp-in-string "^" "    " doc))
+                    "")
+                  name type)))
+       ("module" (format "module %s : %s" name type))
+       (_ type))
+     (if rb/ocaml/commacomma-ends-sentence " ;;" "")))
+
+  (defun rb/ocaml--definition-at-point ()
+    "Parse the definition that starts at point.
+  Return (KIND NAME POS): KIND is \"val\", \"module\" or nil for a type,
+  NAME the name defined (nil for a type) and POS the position to ask
+  merlin the type of.  Signal a `user-error' for what cannot be exported."
+    (let ((case-fold-search nil))
+      (cond
+       ((looking-at "let\\(?:%[A-Za-z_.]+\\)?\\(?:\\s-+rec\\_>\\)?\\s-+")
+        (goto-char (match-end 0))
+        (cond
+         ((looking-at "\\([a-z][A-Za-z0-9_']*\\|_[A-Za-z0-9_']+\\)\\_>")
+          (list "val" (match-string-no-properties 1) (point)))
+         ((looking-at "(\\s-*\\([^() \t\n]+\\)\\s-*)")
+          (list "val" (format "( %s )" (match-string-no-properties 1))
+                (match-beginning 1)))
+         (t (user-error "Nothing to export: this let binds no name"))))
+       ((looking-at "module\\s-+type\\_>")
+        (user-error "Module types are not supported"))
+       ((looking-at "module\\(?:\\s-+rec\\_>\\)?\\s-+\\([A-Z][A-Za-z0-9_']*\\)")
+        (list "module" (match-string-no-properties 1) (match-beginning 1)))
+       ((looking-at "type\\_>")
+        (list nil nil (point)))
+       ((looking-at "\\_<[a-z]+\\_>")
+        (user-error "Definitions starting with `%s' are not supported"
+                    (match-string-no-properties 0)))
+       (t (user-error "No definition at point")))))
+
+  (defun rb/ocaml--merlin-type-at (pos)
+    "Return the type merlin gives to the innermost expression at POS."
+    (let* ((types (merlin-call "type-enclosing"
+                               "-position" (merlin-unmake-point pos)
+                               "-index" 0))
+           (type (and (> (length types) 0)
+                      (cdr (assq 'type (elt types 0))))))
+      (if (stringp type)
+          type
+        (user-error "Merlin has no type here"))))
+
   (defun rb/ocaml-export-at-point ()
-    "Export the type signature of the symbol at point.
-     In particular, if you want to export the type of f, where f for example is
-     let f x = (* body *) ... your point should be right before f occurs.
-    "
+    "Append the signature of the definition around point to the .mli file.
+  The definition is the top-level one point is in: the first one at
+  column 0 that `tuareg-beginning-of-defun' reaches.  Inside a module,
+  that is the module.  The .mli is opened if needed, displayed,
+  and left unsaved."
     (interactive)
-    (when (let ((fname (buffer-file-name (current-buffer))))
-            (and fname (equal "ml" (file-name-extension fname))))
-      ;; check thing at point is not a keyword
-      (message (format "OCaml looking at %s" (thing-at-point 'symbol)))
-      ;; Assume we're looking at the symbole we want to export
-      ;; An improvement here would be to search for the name of the enclosing function/module/type definition
-      (let ((ocaml-identifier (thing-at-point 'symbol)))
-        (tuareg-beginning-of-defun)
-        (let
-            ((kw (thing-at-point 'symbol))
-             (msitfor merlin-allow-sit-for)
-             ;; default dummy type which has at least a meaning in OCaml
-             (ocaml-kw-type nil) ;; has an influence on the conditional handling below
-             (ocaml-val-type "unit"))
+    (let ((file (buffer-file-name)))
+      (unless (and file (equal (file-name-extension file) "ml"))
+        (user-error "Not visiting an .ml file"))
+      (unless (derived-mode-p 'tuareg-mode)
+        (user-error "Needs `tuareg-mode', for `tuareg-beginning-of-defun'"))
+      (unless (bound-and-true-p merlin-mode)
+        (user-error "`merlin-mode' is off"))
+      (pcase-let* ((`(,kind ,name ,pos)
+                    (save-excursion
+                      ;; From the start of a definition, beginning-of-defun
+                      ;; would move on to the previous one.
+                      (goto-char (line-end-position))
+                      (while (and (tuareg-beginning-of-defun)
+                                  (> (current-column) 0)))
+                      (rb/ocaml--definition-at-point)))
+                   (item (rb/ocaml-signature kind name (rb/ocaml--merlin-type-at pos)))
+                   (mli (find-file-noselect (concat (file-name-sans-extension file) ".mli"))))
+        (with-current-buffer mli
+          (save-excursion
+            (goto-char (point-min))
+            (when (and kind
+                       (re-search-forward
+                        (format "^\\s-*%s\\s-+%s\\s-*:" kind (regexp-quote name)) nil t))
+              (user-error "%s %s is already in %s" kind name (buffer-name)))
+            (goto-char (point-max))
+            (skip-chars-backward " \t\n")
+            (delete-region (point) (point-max))
+            (insert (if (bobp) "" "\n\n") item "\n")))
+        (display-buffer mli)
+        (message "Added %s to %s" (or name "the type") (buffer-name mli)))))
 
-          (cond
-           ((equal kw "module")
-            (progn
-              (setq ocaml-kw-type 'module)
-              (forward-word)
-              (forward-char)
-              (setq ocaml-identifier (thing-at-point 'symbol))))
+  ;; Defined once ERT is loaded, so they cost nothing at startup:
+  ;; M-x ert RET "^rb/ocaml" RET.
+  (with-eval-after-load 'ert
+    (ert-deftest rb/ocaml-split-arrows ()
+      (dolist (case
+               '(("int -> string -> bool" "int" "string" "bool")
+                 ("(int -> int) -> int list -> int list"
+                  "(int -> int)" "int list" "int list")
+                 ("(int * int) -> unit" "(int * int)" "unit")
+                 ("(int, string) result -> unit" "(int, string) result" "unit")
+                 ("((int -> int) -> int) -> int" "((int -> int) -> int)" "int")
+                 ("?x:int -> ~f:(int -> int) -> unit" "?x:int" "~f:(int -> int)" "unit")
+                 ("< m : int -> int; .. > -> int" "< m : int -> int; .. >" "int")
+                 ("[> `A | `B of int -> int ] -> unit" "[> `A | `B of int -> int ]" "unit")
+                 ("[< `A | `B > `A ] -> unit" "[< `A | `B > `A ]" "unit")
+                 ("{ x : int } ->\n  'a list" "{ x : int }" "'a list")
+                 ("int" "int")))
+        (should (equal (rb/ocaml-split-arrows (car case)) (cdr case)))))
 
-           ((equal kw "let")
-            (progn
-              (setq ocaml-kw-type 'val)
-              (forward-word)
-              (forward-char)
-              (setq ocaml-identifier (thing-at-point 'symbol))))
+    (ert-deftest rb/ocaml-pp-argtypes ()
+      (should (null (rb/ocaml-pp-argtypes '("int"))))
+      (should (equal (rb/ocaml-pp-argtypes '("int" "(int * int)" "bool"))
+                     "@param arg1 int\n@param arg2 (int * int)\n@return bool"))
+      (should (equal (rb/ocaml-pp-argtypes '("?x:int" "~f:(int -> int)" "unit"))
+                     "@param x int\n@param f (int -> int)\n@return unit"))
+      ;; Merlin prints a labelled argument without its ~.
+      (should (equal (rb/ocaml-pp-argtypes '("(int * int) list" "scale:int" "int"))
+                     "@param arg1 (int * int) list\n@param scale int\n@return int")))
 
-           ((equal kw "type")
-            (setq ocaml-identifier nil))
+    (ert-deftest rb/ocaml-signature ()
+      (let ((rb/ocaml/commacomma-ends-sentence nil))
+        (should (equal (rb/ocaml-signature "val" "f" "int -> bool")
+                       "(** [f]\n    @param arg1 int\n    @return bool *)\nval f : int -> bool"))
+        (should (equal (rb/ocaml-signature "val" "x" "int")
+                       "(** [x] *)\nval x : int"))
+        (should (equal (rb/ocaml-signature "module" "M" "sig val f : int -> int end")
+                       "module M : sig val f : int -> int end"))
+        (should (equal (rb/ocaml-signature nil nil "type t = A | B") "type t = A | B")))
+      (let ((rb/ocaml/commacomma-ends-sentence t))
+        (should (equal (rb/ocaml-signature nil nil "type t") "type t ;;"))))
 
-           (t
-            (message "falled through")
-            (setq ocaml-identifier "not-yet-implemented-case")))
-          (setq merlin-allow-sit-for nil)
-          (merlin-type-enclosing) ;; Seems to block until next keystroke
-          (next-line)
-          (beginning-of-line)
-          (with-current-buffer merlin-type-buffer-name
-            (setq ocaml-val-type (buffer-string))) ;
-          ;; Assume current buffer ends with .ml
-          (tuareg-find-alternate-file)
-          ;; insert the signature at the end of the mli file
-          (end-of-buffer)
-          (newline)
-          (message "kw: %s, id: %s" ocaml-kw-type ocaml-identifier)
-          (insert
-           (let
-               ((exported
-                 (if (and ocaml-kw-type ocaml-identifier)
-                     (let* ((arg-types
-                             (split-string
-                              ocaml-val-type
-                              "->" t split-string-default-separators)))
-                       (message "%s" arg-types)
-                       (format "(** [%s] \n%s*)\n%s %s: %s"
-                               ocaml-identifier
-                               (rb/ocaml-pp-argtypes arg-types)
-                               ocaml-kw-type
-                               ocaml-identifier
-                               ocaml-val-type))
-                   ;; We were looking at like type, that is reprinted entirely
-                   ;; in merlin-buffer
-                   ocaml-val-type)))
-             (format "\n%s%s"
-                     exported
-                     (if rb/ocaml/commacomma-ends-sentence
-                         " ;;"
-                       ""))))
-          ;; reset merlin-allow-sit-for to whatever value it had before
-          (setq merlin-allow-sit-for msitfor)))))
+    (ert-deftest rb/ocaml--definition-at-point ()
+      (cl-flet ((parse (source)
+                  (with-temp-buffer
+                    (insert source)
+                    (goto-char (point-min))
+                    (rb/ocaml--definition-at-point))))
+        (should (equal (parse "let f x = x") '("val" "f" 5)))
+        (should (equal (parse "let rec  go n = go n") '("val" "go" 10)))
+        (should (equal (parse "let%test_unit t = ()") '("val" "t" 15)))
+        (should (equal (parse "let _helper = 1") '("val" "_helper" 5)))
+        (should (equal (parse "let ( +! ) a b = a + b") '("val" "( +! )" 7)))
+        (should (equal (parse "module M = struct end") '("module" "M" 8)))
+        (should (equal (parse "type 'a t = 'a list") '(nil nil 1)))
+        (should-error (parse "let () = ()") :type 'user-error)
+        (should-error (parse "let _ = ()") :type 'user-error)
+        (should-error (parse "module type S = sig end") :type 'user-error)
+        (should-error (parse "external f : int -> int = \"f\"") :type 'user-error)
+        (should-error (parse "(* comment *)") :type 'user-error))))
 #+END_SRC
 
 

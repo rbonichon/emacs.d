@@ -2757,13 +2757,15 @@ hook was also on a misspelt =nix-ts-qmode-hook= and never ran.)
 
 ** Merlin
 
+No longer hooked: OCaml buffers run ocaml-eglot over ocaml-lsp-server
+(~/nix-config/home/modules/emacs/features/ocaml), with the same keys.
+merlin stays installed for M-x merlin-mode.
 
  #+begin_src emacs-lisp
   (use-package
    merlin
    :ensure t
    :defer t
-   :hook ((tuareg-mode . merlin-mode) (caml-mode . merlin-mode))
    :config
    ;; prefer to using 'opam, since it sometimes is set by nix,
    ;; but almost always through a .envrc

@@ -2361,9 +2361,7 @@ itself, so the context only carries the text."
 #+begin_src emacs-lisp
   (use-package docker :defer t)
 
-
-  (use-package dockerfile-mode :defer t)
-
+  ;; Dockerfiles: dockerfile-ts-mode, built in (nix-config features/treesit).
 
   ;; docker:/podman: methods come from the built-in tramp-container
   ;; (docker-tramp is obsolete since Emacs 29).
@@ -3540,14 +3538,6 @@ Then use ~M-x dictionary-search~ to search for a word
 
 #+RESULTS:
 | dictionary-new-search-internal | beautiful | * | dictionary-display-search-result |
-
-
-* Go
-
-#+begin_src emacs-lisp
-  (use-package go-mode :defer 15 :ensure t)
-#+end_src
-
 
 
 * gptel
